@@ -2,7 +2,7 @@
 
 Notable changes per release. Public API changes are described in `UPGRADE.md`.
 
-## Unreleased
+## 0.2.0
 
 * Added: `Trunk\Error\UserError(409, 'That slot is taken.', 'SLOT_TAKEN')`, a refusal whose message the user reads. `HttpException` still sends only the standard phrase, and its documentation now says so first; the guides that showed `new HttpException(422, 'message')` for this were wrong and use `UserError`.
 * Added: strict input. `#[From(Source::Json, strict: true)]` on a request class, or `'strict' => true` in `config/validation.php`, answers `422` for a field name the class does not have, naming it and the closest field that was not sent. Off by default. The OpenAPI document says `additionalProperties: false` for such bodies. `#[From]`'s source is now optional.

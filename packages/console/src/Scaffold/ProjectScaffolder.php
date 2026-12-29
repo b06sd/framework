@@ -111,9 +111,9 @@ final readonly class ProjectScaffolder
             '%%title%%' => $title,
             '%%type%%' => $profile->value,
             '%%requires%%' => $this->requirements($profile),
-            // A local checkout is a dev version (branch alias 0.1.x-dev), so it needs `dev` stability and any version;
+            // A local checkout is a dev version (branch alias 0.2.x-dev), so it needs `dev` stability and any version;
             // the published package is resolved as a normal stable release.
-            '%%framework_version%%' => $repository === null ? '^0.1' : '*',
+            '%%framework_version%%' => $repository === null ? '^0.2' : '*',
             '%%stability%%' => $repository === null ? 'stable' : 'dev',
             '%%repositories%%' => $repository === null ? '' : ",\n    \"repositories\": [\n        {\"type\": \"path\", \"url\": " . json_encode($repository, \JSON_UNESCAPED_SLASHES | \JSON_THROW_ON_ERROR) . ", \"options\": {\"symlink\": true}}\n    ]",
             '%%modules_md%%' => implode("\n", array_map(static fn(string $m): string => '- `' . $m . '`', $modules)),

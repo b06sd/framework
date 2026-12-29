@@ -2,8 +2,9 @@
 
 Public API changes are listed here (see `docs/API.md` for what counts as public). Newest first.
 
-## Unreleased
+## 0.2.0
 
+* To upgrade, change the constraint: `composer require trunkphp/framework:^0.2 -W`, then run `trunk build`. A `^0.1` constraint stays on 0.1.x.
 * **Development now refuses request classes production would not know.** If `RequestValidator::validate()` or `Validator` suddenly throws `X is not a request class` locally, that endpoint would have been a 500 in production. Classes in `app/Requests`, and those named by `#[Body]`/`#[Query]`, are unaffected. For the others, replace the `glob` loop in your `config/validation.php` with `'requests' => RequestClasses::in($runtime->basePath . '/app', 'App')` (`use Trunk\Validation\RequestClasses;`), which finds every folder named `Requests`, or keep listing them by hand.
 * **A 4xx no longer logs its trace at `notice`.** The record has `reason` instead of `exception`; the trace is a `debug` record with the same `requestId`. Adjust log queries or alerts that read `exception` on client errors.
 * New public types `Trunk\Error\UserError` and `Trunk\Validation\RequestClasses`; new methods `Blueprint::renameColumn()`, `Schema::hasIndex()`, `TestClient::actingAs()` and `actingWithToken()`; `#[From]` takes an optional `strict`, and its `source` is optional and nullable. A migration's closures are called with the connection as a second argument. Additive.

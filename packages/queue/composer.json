@@ -5,7 +5,7 @@
     "license": "MIT",
     "require": {
         "php": ">=8.4.27 <8.5 || >=8.5.12 <9.0",
-        "trunkphp/database": "^0.1",
+        "trunkphp/database": "^0.2",
         "psr/log": "^3.0"
     },
     "autoload": {
@@ -47,7 +47,7 @@
             }
         },
         "branch-alias": {
-            "dev-main": "0.1.x-dev"
+            "dev-main": "0.2.x-dev"
         }
     },
     "minimum-stability": "stable",

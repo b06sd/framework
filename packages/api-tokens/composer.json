@@ -5,10 +5,10 @@
     "license": "MIT",
     "require": {
         "php": ">=8.4.27 <8.5 || >=8.5.12 <9.0",
-        "trunkphp/auth": "^0.1",
-        "trunkphp/http": "^0.1",
-        "trunkphp/mvc": "^0.1",
-        "trunkphp/router": "^0.1"
+        "trunkphp/auth": "^0.2",
+        "trunkphp/http": "^0.2",
+        "trunkphp/mvc": "^0.2",
+        "trunkphp/router": "^0.2"
     },
     "autoload": {
         "psr-4": {
@@ -17,7 +17,7 @@
     },
     "extra": {
         "branch-alias": {
-            "dev-main": "0.1.x-dev"
+            "dev-main": "0.2.x-dev"
         }
     },
     "minimum-stability": "stable",

@@ -145,7 +145,7 @@ final class ScaffolderTest extends TestCase
         // Assert
         self::assertIsArray($published);
         self::assertIsArray($published['require']);
-        self::assertSame('^0.1', $published['require']['trunkphp/framework']);
+        self::assertSame('^0.2', $published['require']['trunkphp/framework']);
         self::assertSame('stable', $published['minimum-stability']);
         self::assertArrayNotHasKey('repositories', $published);
         self::assertIsArray($linked);

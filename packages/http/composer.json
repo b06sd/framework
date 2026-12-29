@@ -10,7 +10,7 @@
         "psr/http-server-handler": "^1.0",
         "psr/http-server-middleware": "^1.0",
         "psr/log": "^3.0",
-        "trunkphp/router": "^0.1"
+        "trunkphp/router": "^0.2"
     },
     "provide": {
         "psr/http-message-implementation": "2.0",
@@ -23,7 +23,7 @@
     },
     "extra": {
         "branch-alias": {
-            "dev-main": "0.1.x-dev"
+            "dev-main": "0.2.x-dev"
         }
     },
     "minimum-stability": "stable",

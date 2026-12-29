@@ -18,7 +18,7 @@ composer install
 php vendor/bin/trunk serve               # http://127.0.0.1:8006
 ```
 
-Inside a project use `php vendor/bin/trunk ...` (the examples below write `trunk`): it runs the framework version the project locked. `trunk new` writes `"trunkphp/framework": "^0.1"` into the project's `composer.json`.
+Inside a project use `php vendor/bin/trunk ...` (the examples below write `trunk`): it runs the framework version the project locked. `trunk new` writes `"trunkphp/framework": "^0.2"` into the project's `composer.json`.
 
 **Working on the framework itself?** Clone https://github.com/b06sd/framework, run `composer install`, and create projects against your checkout: `php ~/framework/bin/trunk new blog --type=web --repository=~/framework` (a Composer path repository with `dev` stability).
 
