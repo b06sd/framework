@@ -93,6 +93,38 @@ final class SchemaGrammarTest extends TestCase
         self::assertSame("DROP TABLE {$q}a{$q}", $grammar->compileDrop('a', false));
         self::assertStringContainsString("{$q}b{$q}", $grammar->compileRename('a', 'b'));
     }
+
+    #[DataProvider('grammars')]
+    public function test_a_rename_runs_before_everything_that_uses_the_new_name(SchemaGrammar $grammar, string $unused): void
+    {
+        // Arrange
+        $q = $grammar instanceof MySqlSchemaGrammar ? '`' : '"';
+        $blueprint = new Blueprint('posts');
+        $blueprint->index('location_id');
+        $blueprint->renameColumn('tax_station_id', 'location_id');
+
+        // Act
+        $statements = $grammar->compileAlter($blueprint);
+
+        // Assert
+        self::assertSame("ALTER TABLE {$q}posts{$q} RENAME COLUMN {$q}tax_station_id{$q} TO {$q}location_id{$q}", $statements[0]);
+        self::assertStringStartsWith('CREATE INDEX', $statements[1]);
+        $this->expectException(\Trunk\Database\Exception\SchemaException::class);
+        $grammar->compileCreate($blueprint);
+    }
+
+    public function test_a_foreign_key_on_an_existing_table_is_inline_on_sqlite_and_a_constraint_elsewhere(): void
+    {
+        // Arrange
+        $blueprint = new Blueprint('rules');
+        $blueprint->foreignId('department_id')->nullable()->constrained('departments')->onDelete('set null');
+
+        // Act & Assert
+        self::assertSame(['ALTER TABLE "rules" ADD COLUMN "department_id" INTEGER NULL REFERENCES "departments" ("id") ON DELETE SET NULL'], new SqliteSchemaGrammar()->compileAlter($blueprint));
+        self::assertSame(['ALTER TABLE `rules` ADD COLUMN `department_id` BIGINT UNSIGNED NULL', 'ALTER TABLE `rules` ADD CONSTRAINT `rules_department_id_foreign` FOREIGN KEY (`department_id`) REFERENCES `departments` (`id`) ON DELETE SET NULL'], new MySqlSchemaGrammar()->compileAlter($blueprint));
+        self::assertSame(['ALTER TABLE "rules" ADD COLUMN "department_id" BIGINT NULL', 'ALTER TABLE "rules" ADD CONSTRAINT "rules_department_id_foreign" FOREIGN KEY ("department_id") REFERENCES "departments" ("id") ON DELETE SET NULL'], new PostgresSchemaGrammar()->compileAlter($blueprint));
+    }
+
     private function posts(): Blueprint
     {
         $blueprint = new Blueprint('posts');

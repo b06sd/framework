@@ -15,6 +15,7 @@ final readonly class Plan
     /**
      * @param class-string    $class
      * @param list<FieldPlan> $fields
+     * @param bool|null       $strict refuse unknown fields; null leaves it to the enclosing class or the project
      */
-    public function __construct(public string $class, public ?Source $source, public array $fields) {}
+    public function __construct(public string $class, public ?Source $source, public array $fields, public ?bool $strict = null) {}
 }

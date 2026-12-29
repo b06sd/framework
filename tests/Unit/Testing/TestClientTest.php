@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Trunk\Tests\Unit\Testing;
 
+use LogicException;
 use PHPUnit\Framework\TestCase;
 use Psr\Container\ContainerInterface;
 use Psr\Http\Message\ResponseInterface;
@@ -89,6 +90,17 @@ final class TestClientTest extends TestCase
 
         // Assert
         $response->assertJson(['headers' => ['X-Api-Key' => 'secret']]);
+    }
+
+    public function test_signing_in_without_the_auth_capability_says_what_is_missing(): void
+    {
+        // Arrange
+        $client = $this->client();
+
+        // Act & Assert
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('trunk package:install auth');
+        $client->actingAs(1);
     }
 
     private function client(): TestClient

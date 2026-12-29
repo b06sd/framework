@@ -84,6 +84,7 @@ final readonly class OpenApi
             ],
             $security,
             [OpenApiController::class],
+            $this->configuration->has('validation.strict') && $this->configuration->bool('validation.strict'),
         )->generate($table);
     }
 

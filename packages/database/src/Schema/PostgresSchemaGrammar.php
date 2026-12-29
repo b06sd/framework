@@ -18,6 +18,11 @@ final class PostgresSchemaGrammar extends SchemaGrammar
         return 'SELECT column_name FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = ? AND column_name = ?';
     }
 
+    public function compileIndexExists(): string
+    {
+        return 'SELECT indexname FROM pg_indexes WHERE schemaname = current_schema() AND tablename = ? AND indexname = ?';
+    }
+
     public function compileListTables(): string
     {
         return 'SELECT tablename FROM pg_tables WHERE schemaname = current_schema()';

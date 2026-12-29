@@ -5,6 +5,7 @@
     "license": "MIT",
     "require": {
         "php": ">=8.4.27 <8.5 || >=8.5.12 <9.0",
+        "trunkphp/auth": "^0.1",
         "trunkphp/http": "^0.1",
         "phpunit/phpunit": "^12.0"
     },

@@ -28,7 +28,7 @@ final readonly class Schema
     }
 
     /**
-     * Changes an existing table (add columns and indexes, drop columns and indexes).
+     * Changes an existing table (add, rename and drop columns, add and drop indexes).
      *
      * @param Closure(Blueprint): void $define
      */
@@ -67,6 +67,17 @@ final readonly class Schema
         Identifier::assertSimple($column);
 
         return $this->connection->selectOne($this->connection->driver()->schemaGrammar()->compileColumnExists(), [$table, $column]) !== null;
+    }
+
+    /**
+     * True when the table has an index (or unique index) of that name, e.g. `orders_reference_unique`.
+     */
+    public function hasIndex(string $table, string $index): bool
+    {
+        Identifier::assertSimple($table);
+        Identifier::assertSimple($index);
+
+        return $this->connection->selectOne($this->connection->driver()->schemaGrammar()->compileIndexExists(), [$table, $index]) !== null;
     }
 
     /**

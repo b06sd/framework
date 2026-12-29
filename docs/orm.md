@@ -142,7 +142,7 @@ $manager->connection()->transaction(function () use ($manager, $sku, $quantity):
         ?? throw new HttpException(404);
 
     if ($item->onHand < $quantity) {
-        throw new HttpException(409, 'Not enough stock.');
+        throw new UserError(409, 'Not enough stock.');
     }
 
     $item->onHand -= $quantity;

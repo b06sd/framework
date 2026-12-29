@@ -33,6 +33,15 @@ $client->get('/account')->assertOk()->assertSee('ada@example.com');   // the ses
 
 `csrfToken(string $field = '_csrf')` reads the value the same way a browser would: from the page it just fetched, before submitting a form (an HTML `<input>` of that name, in any attribute order, or that key in a JSON body). `TestClient` sends `Accept: application/json`, so a route guarded by `RequireLogin` answers a signed-out request with `401`, not the redirect it gives an actual browser — assert `401` there, not a redirect.
 
+When the login itself is not what you are testing, skip it:
+
+```php
+$client->actingAs($userId)->get('/account')->assertOk();                          // a real session, for RequireLogin routes
+$client->actingWithToken($userId, ['orders:read'])->get('/api/orders')->assertOk();   // a real API token, for RequireToken routes
+```
+
+Both use the application's own session and token stores, so everything behind them behaves as after a real login; `actingAs()` again switches user. (A form post still needs its `_csrf`.) When a test does use a password, `TestApp` hashes at the lowest argon2id cost, microseconds instead of about 150 ms, so create test users through the application (`PasswordHasher::hash()`): a hash made at full cost still verifies, at full price. A `PasswordHasher` your project binds is left alone, and the cheap one cannot run in production or pass `trunk build`.
+
 To exercise a database, pass `variables: ['DB_DATABASE' => $tempFile]` as `TestApp::client()`'s third argument and run your migrations against it first. To test the compiled build, run `trunk build`, then `TestApp::client($root, 'production')`.
 
 Prefer the raw kernel yourself, or a PSR-7 request that is not `Trunk\Http\Message\ServerRequest`? `TestApp::client()` is a thin wrapper around exactly this:

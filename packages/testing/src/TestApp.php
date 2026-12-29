@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace Trunk\Testing;
 
+use Trunk\Auth\AuthModule;
 use Trunk\Foundation\Environment;
 use Trunk\Foundation\Manifest\ModuleManifest;
 use Trunk\Foundation\Project\ApplicationFactory;
+use Trunk\Foundation\Project\Project;
 use Trunk\Foundation\Project\ProjectLoader;
 use Trunk\Http\Kernel\HttpKernelFactory;
 
@@ -26,6 +28,9 @@ use Trunk\Http\Kernel\HttpKernelFactory;
  * To exercise a database, point `DB_DATABASE` at a temporary file in `$variables`. There is no shared
  * state between calls: each one boots a fresh application, so tests never leak into each other.
  *
+ * Outside `production`, passwords are hashed at the lowest cost (a real one takes about 150 ms), unless
+ * the project binds its own `PasswordHasher`.
+ *
  * @api
  */
 final class TestApp
@@ -38,12 +43,17 @@ final class TestApp
         $project = new ProjectLoader()->load($projectRoot);
         $factory = new ApplicationFactory();
         $runtime = $factory->runtime($project, ['APP_ENV' => $environment, 'APP_DEBUG' => '0', ...$variables]);
+
+        if ($runtime->environment !== Environment::Production && \in_array(AuthModule::class, $project->modules, true)) {
+            $project = new Project($project->basePath, $project->name, $project->type, [...$project->modules, TestingModule::class]);
+        }
+
         $application = $factory->create($project, $runtime);
 
         $kernel = $runtime->environment === Environment::Production
             ? new HttpKernelFactory()->compiled($application, $project->buildDirectory())
             : new HttpKernelFactory()->development($application, new ModuleManifest($project->modules));
 
-        return new TestClient($kernel);
+        return new TestClient($kernel, container: $application->container());
     }
 }

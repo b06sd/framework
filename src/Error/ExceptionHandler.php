@@ -57,35 +57,33 @@ final readonly class ExceptionHandler
         return new ErrorReport(500, ErrorCode::InternalError->value, 'An unexpected error occurred.', $context->requestId, false, LogLevel::ERROR, $internalCode, [], $error, $debug);
     }
 
+    /**
+     * An error of the server is logged with its stack trace. A refusal (a public error below 500) is
+     * ordinary traffic: one short line saying what, why and where, so that a flood of them cannot bury
+     * the real faults. Its trace is a second record at DEBUG, except for a request no route answers,
+     * where the trace is only framework frames.
+     */
     private function log(Throwable $error, ErrorReport $report, ErrorContext $context): void
     {
+        $refusal = $report->public && $report->status < 500;
+
         try {
             $this->logger?->log($report->level, $report->public ? 'Request failed with a public error.' : ($context->kind === 'http' ? 'Unhandled exception while handling the request.' : 'Unhandled exception.'), [
-                ...$this->describe($error, $report),
+                ...($refusal ? ['reason' => $error->getMessage()] : ['exception' => $error]),
                 'errorCode' => $report->internalCode ?? $report->code,
                 'status' => $report->status,
+                ...($context->route === null ? [] : ['route' => $context->route]),
                 'kind' => $context->kind,
                 'requestId' => $context->requestId,
                 'traceId' => $context->traceId,
             ]);
+
+            if ($refusal && !\in_array($report->code, [ErrorCode::RouteNotFound->value, ErrorCode::MethodNotAllowed->value], true)) {
+                $this->logger?->debug('Trace of the public error.', ['exception' => $error, 'requestId' => $context->requestId]);
+            }
         } catch (Throwable) {
             // A failing logger must not turn one error into another.
         }
-    }
-
-    /**
-     * The exception with its stack trace, except for a request no route answers (the codes
-     * ROUTE_NOT_FOUND and METHOD_NOT_ALLOWED, which the router raises). Scanners send those by the thousand, their trace is only framework frames, and
-     * the message already names the method and path; one short line each keeps a flood of them from
-     * flooding the log. Every other error, 4xx included, keeps its trace.
-     *
-     * @return array<string, mixed>
-     */
-    private function describe(Throwable $error, ErrorReport $report): array
-    {
-        $routeMiss = $report->public && \in_array($report->code, [ErrorCode::RouteNotFound->value, ErrorCode::MethodNotAllowed->value], true);
-
-        return $routeMiss ? ['reason' => $error->getMessage()] : ['exception' => $error];
     }
 
     private function notify(Throwable $error, ErrorReport $report): void

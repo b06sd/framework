@@ -50,7 +50,7 @@ $db->transaction(function (Connection $db) use ($sku): void {
     $row = $db->table('stock')->where('sku', $sku)->lockForUpdate()->first();   // SELECT ... FOR UPDATE
 
     if ($row === null || $row['on_hand'] < 1) {
-        throw new HttpException(409, 'Sold out.');
+        throw new UserError(409, 'Sold out.');
     }
 
     $db->table('stock')->where('sku', $sku)->update(['on_hand' => $row['on_hand'] - 1]);
@@ -76,10 +76,54 @@ $schema->create('orders', function (Blueprint $table): void {
     $table->timestamps();
     $table->index(['customer_id', 'paid']);
 });
-$schema->table('orders', fn (Blueprint $t) => $t->string('note')->nullable());     // alter
+$schema->table('orders', function (Blueprint $table): void {                        // alter
+    $table->renameColumn('reference', 'number');       // keeps data, indexes and foreign keys; runs first
+    $table->string('note')->nullable();
+});
 ```
 
-Column types: `id string text integer bigInteger boolean decimal float date dateTime timestamp json uuid binary foreignId`. Modifiers: `nullable default unsigned unique index primary constrained onDelete`. Schema: `create table drop dropIfExists rename hasTable hasColumn dropAllTables`.
+Column types: `id string text integer bigInteger boolean decimal float date dateTime timestamp json uuid binary foreignId`. Modifiers: `nullable default unsigned unique index primary constrained onDelete`. Blueprint, on an existing table: `renameColumn dropColumn dropIndex`. Schema: `create table drop dropIfExists rename hasTable hasColumn hasIndex dropAllTables`.
+
+### Changing data
+
+Take the connection as a second argument, and the change is recorded, ordered and (on SQLite and PostgreSQL) rolled back together with the table change it belongs to:
+
+```php
+return new Migration(
+    up: function (Schema $schema, Connection $db): void {
+        $schema->table('requests', fn (Blueprint $t) => $t->string('type', 20)->default('incident'));
+        $db->table('requests')->where('subject', 'like', 'How do I%')->update(['type' => 'question']);
+    },
+    down: function (Schema $schema): void {
+        $schema->table('requests', fn (Blueprint $t) => $t->dropColumn('type'));
+    },
+);
+```
+
+### Foreign keys on an existing table
+
+`$table->foreignId('department_id')->nullable()->constrained('departments')` works in `$schema->table()` on all three databases. When the table already has rows the column must be nullable, since they have nothing to refer to yet. To give a column that already exists a foreign key, add a new one beside it, copy, and rename:
+
+```php
+up: function (Schema $schema, Connection $db): void {
+    $schema->table('rules', fn (Blueprint $t) => $t->foreignId('department_ref')->nullable()->constrained('departments'));
+    $db->table('rules')->unrestricted()->update(['department_ref' => new Raw('department_id')]);
+    $schema->table('rules', fn (Blueprint $t) => $t->dropColumn('department_id'));
+    $schema->table('rules', fn (Blueprint $t) => $t->renameColumn('department_ref', 'department_id'));
+},
+```
+
+The copy fails if a row refers to something that no longer exists; clear or repair those rows first. An index on the old column must be dropped before the column (`dropIndex`) and added again after the rename.
+
+### When a migration fails
+
+SQLite and PostgreSQL undo a failed migration completely. MySQL cannot roll back table changes, so there the error lists the statements that had already run and the one that failed. Undo them by hand, or make the migration skip what exists and run it again:
+
+```php
+if (!$schema->hasColumn('orders', 'note')) {
+    $schema->table('orders', fn (Blueprint $t) => $t->string('note')->nullable());
+}
+```
 
 Commands: `trunk migrate`, `migrate:status`, `migrate:rollback [--step=N]`, `migrate:fresh` (drops everything; **refused in production**).
 

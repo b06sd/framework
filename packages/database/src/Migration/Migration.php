@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Trunk\Database\Migration;
 
 use Closure;
+use Trunk\Database\Connection\Connection;
 use Trunk\Database\Schema\Schema;
 
 /**
@@ -15,13 +16,16 @@ use Trunk\Database\Schema\Schema;
  *       down: function (Schema $schema): void { $schema->drop('users'); },
  *   );
  *
+ * To change data as well, take the connection as a second argument:
+ * `up: function (Schema $schema, Connection $db): void { ... }`.
+ *
  * @api
  */
 final readonly class Migration
 {
     /**
-     * @param Closure(Schema): void $up
-     * @param Closure(Schema): void $down
+     * @param Closure(Schema, Connection): void $up
+     * @param Closure(Schema, Connection): void $down
      */
     public function __construct(public Closure $up, public Closure $down) {}
 }

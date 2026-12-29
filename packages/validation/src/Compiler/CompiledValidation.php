@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Trunk\Validation\Compiler;
 
-use LogicException;
 use Trunk\Validation\Plan\Plan;
 use Trunk\Validation\Plans;
 
@@ -20,6 +19,11 @@ final readonly class CompiledValidation implements Plans
 
     public function plan(string $class): Plan
     {
-        return $this->plans[$class] ?? throw new LogicException(\sprintf('%s is not a request class. List it in config/validation.php and run `trunk build`.', $class));
+        return $this->plans[$class] ?? throw RequestClassList::missing($class);
+    }
+
+    public function assertListed(string $class): void
+    {
+        $this->plan($class);
     }
 }

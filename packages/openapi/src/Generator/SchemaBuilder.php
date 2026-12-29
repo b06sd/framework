@@ -56,7 +56,10 @@ final class SchemaBuilder
     /** @var array<class-string, Plan> */
     private array $plans = [];
 
-    public function __construct(private readonly PlanBuilder $planner = new PlanBuilder()) {}
+    /**
+     * @param bool $strict the project's `validation.strict`: request classes refuse unknown fields
+     */
+    public function __construct(private readonly PlanBuilder $planner = new PlanBuilder(), private readonly bool $strict = false) {}
 
     /**
      * `{"$ref": "#/components/schemas/Name"}` for a request class, describing it the first time.
@@ -225,7 +228,7 @@ final class SchemaBuilder
             }
         }
 
-        return self::object($properties, $required);
+        return [...self::object($properties, $required), ...($plan->strict ?? $this->strict ? ['additionalProperties' => false] : [])];
     }
 
     /**

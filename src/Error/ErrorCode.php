@@ -32,4 +32,24 @@ enum ErrorCode: string
     case DatabaseError = 'DATABASE_ERROR';
     case PayloadInvalid = 'PAYLOAD_INVALID';
     case JobFailed = 'JOB_FAILED';
+
+    /**
+     * The code an HTTP error answers with when it names none itself.
+     *
+     * @internal
+     */
+    public static function forStatus(int $status): string
+    {
+        return match ($status) {
+            400 => self::BadRequest->value,
+            401 => self::AuthenticationRequired->value,
+            403 => self::AccessDenied->value,
+            404 => self::NotFound->value,
+            405 => self::MethodNotAllowed->value,
+            413 => self::PayloadTooLarge->value,
+            415 => self::UnsupportedMediaType->value,
+            422 => self::ValidationFailed->value,
+            default => $status >= 500 ? self::InternalError->value : 'HTTP_' . $status,
+        };
+    }
 }

@@ -110,7 +110,7 @@ final class AuthHarness
         $migration = require $file;
         unlink($file);
         \assert($migration instanceof Migration);
-        ($migration->up)($schema);
+        ($migration->up)($schema, $this->connection);
     }
 
     /**

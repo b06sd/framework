@@ -241,7 +241,7 @@ final class RequestValidationTest extends TestCase
 
     private function harness(bool $compiled): KernelHarness
     {
-        $harness = new KernelHarness(modules: [HttpModule::class, ValidationModule::class, ValidationWebModule::class], configuration: ['validation' => ['mode' => $compiled ? 'compiled' : 'development', 'build' => $this->build]]);
+        $harness = new KernelHarness(modules: [HttpModule::class, ValidationModule::class, ValidationWebModule::class], configuration: ['validation' => ['mode' => $compiled ? 'compiled' : 'development', 'requests' => [RegisterRequest::class, SearchRequest::class], 'build' => $this->build]]);
         $this->harnesses[] = $harness;
 
         return $harness;

@@ -4,6 +4,19 @@ declare(strict_types=1);
 
 namespace Trunk\Testing;
 
+use LogicException;
+use Psr\Container\ContainerInterface;
+use Psr\Http\Message\ServerRequestInterface;
+use Trunk\Auth\Auth;
+use Trunk\Auth\Session\Session;
+use Trunk\Auth\Session\SessionId;
+use Trunk\Auth\Session\SessionStore;
+use Trunk\Auth\Settings\SessionSettings;
+use Trunk\Auth\Token\TokenManager;
+use Trunk\Auth\User\Authenticatable;
+use Trunk\Auth\User\UserProvider;
+use Trunk\Container\Scopable;
+use Trunk\Contracts\Clock;
 use Trunk\Http\Kernel\HttpKernel;
 use Trunk\Http\Message\ServerRequest;
 use Trunk\Http\Server\ServerRequestCreator;
@@ -25,7 +38,7 @@ final class TestClient
     private array $headers = [];
 
     /** @internal built by TestApp::client(), not part of the API */
-    public function __construct(private readonly HttpKernel $kernel, private string $address = '127.0.0.1') {}
+    public function __construct(private readonly HttpKernel $kernel, private string $address = '127.0.0.1', private readonly ?ContainerInterface $container = null) {}
 
     /**
      * A header sent on every request this client makes from now on (for example `Authorization`).
@@ -35,6 +48,43 @@ final class TestClient
         $this->headers[$name] = $value;
 
         return $this;
+    }
+
+    /**
+     * Signs a user in without a password: a real session in the application's own store, with its cookie,
+     * for routes behind `SessionMiddleware` and `RequireLogin`. Calling it again switches user.
+     */
+    public function actingAs(int|string $userId): static
+    {
+        $user = $this->user($userId);
+        $container = $this->container;
+
+        if (!$container instanceof Scopable) {
+            throw new LogicException('The application container must support scopes (Scopable).');
+        }
+
+        // The same steps as a real login: Auth fills the session, the store keeps it, the cookie names it.
+        $scope = $container->beginScope([ServerRequestInterface::class => $this->request('GET', '/', [])]);
+        $session = $this->service(Session::class, $scope);
+        $now = $this->service(Clock::class)->now();
+        $session->start(null, null, $now);
+        $this->service(Auth::class, $scope)->login($user);
+        $id = SessionId::generate();
+        $this->service(SessionStore::class)->write(SessionId::hash($id), $session->record($now, $now));
+        $this->cookies[$this->service(SessionSettings::class)->cookieName()] = $id;
+
+        return $this;
+    }
+
+    /**
+     * Issues the user an API token and sends it as `Authorization: Bearer` on every request from now on,
+     * for routes behind `RequireToken`.
+     *
+     * @param list<string> $abilities what the token may do (`['*']` for everything)
+     */
+    public function actingWithToken(int|string $userId, array $abilities = ['*']): static
+    {
+        return $this->withHeader('Authorization', 'Bearer ' . $this->service(TokenManager::class)->issue($this->user($userId), 'test', $abilities)->plainText);
     }
 
     /**
@@ -151,5 +201,28 @@ final class TestClient
         }
 
         return new TestResponse($response);
+    }
+
+    private function user(int|string $id): Authenticatable
+    {
+        if ($this->container === null || !$this->container->has(UserProvider::class)) {
+            throw new LogicException('Signing in a test client needs TestApp::client() and the auth capability (trunk package:install auth).');
+        }
+
+        return $this->service(UserProvider::class)->byId((string) $id) ?? throw new LogicException(\sprintf('There is no user with id "%s" in the test database. Create the user first.', $id));
+    }
+
+    /**
+     * @template T of object
+     *
+     * @param class-string<T> $id
+     *
+     * @return T
+     */
+    private function service(string $id, ?ContainerInterface $from = null): object
+    {
+        $service = ($from ?? $this->container)?->get($id);
+
+        return $service instanceof $id ? $service : throw new LogicException(\sprintf('The container has no usable %s.', $id));
     }
 }

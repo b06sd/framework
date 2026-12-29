@@ -46,7 +46,7 @@ If the controller runs, every rule passed: holding a `Signup` *is* the proof. If
              "rules":{"email":"email","age":"min"}}}}
 ```
 
-`#[Query] Filters $filters` does the same for the query string of a `GET` (a `GET` route cannot take a `#[Body]`, and the build says so). Both sit next to route parameters and the request: `update(int $id, #[Body] Rename $rename)`. A class used this way does not have to live in `app/Requests`: the build finds it through the route. Need the request object itself, or a validation in the middle of other work? Inject `RequestValidator` and call `$this->requests->validate(Signup::class, $request)`, which reads the input in exactly the same way.
+`#[Query] Filters $filters` does the same for the query string of a `GET` (a `GET` route cannot take a `#[Body]`, and the build says so). Both sit next to route parameters and the request: `update(int $id, #[Body] Rename $rename)`. A class used this way can live anywhere: the build finds it through the route. Need the request object itself, or a validation in the middle of other work? Inject `RequestValidator` and call `$this->requests->validate(Signup::class, $request)`, which reads the input in exactly the same way.
 
 Field names are paths (`email`, `address.city`, `tags.0`). Each field reports its **first** failure, and `rules` gives that failure's stable code. Messages contain the field name and rule limits, never the submitted value.
 
@@ -58,7 +58,7 @@ Field names are paths (`email`, `address.city`, `tags.0`). Each field reports it
 | a form post | the parsed body | text, read strictly: `"30"` becomes `30`, `"on"` becomes `true` |
 | `GET` / `HEAD` | the query string | text, as for forms |
 
-Say otherwise on the class: `#[From(Source::Query)]`. A class marked `#[From(Source::Json)]` accepts only JSON, and any other content type is a `415`; without it, a form post to the same route is read as a form (and answers `422` if its fields are wrong). Form and query numbers are parsed strictly (`30` yes; `0x1F`, `1e2`, ` 30`, `+30`, `30.5` for an int no), and a blank form field counts as *not sent* for numbers, enums and booleans (for text it is an empty string).
+Say otherwise on the class (`use Trunk\Validation\Attribute\From;`): `#[From(Source::Query)]`. A class marked `#[From(Source::Json)]` accepts only JSON, and any other content type is a `415`; without it, a form post to the same route is read as a form (and answers `422` if its fields are wrong). Form and query numbers are parsed strictly (`30` yes; `0x1F`, `1e2`, ` 30`, `+30`, `30.5` for an int no), and a blank form field counts as *not sent* for numbers, enums and booleans (for text it is an empty string).
 
 Outside HTTP use `Validator`: `$validator->validate(Signup::class, $array)` (throws) or `->check(...)` (returns a `ValidationResult` with `isValid()`, `value()`, `errors` and `old`).
 
@@ -75,7 +75,22 @@ The declared type is the first rule.
 | another request class | a nested object, validated the same way (up to 8 levels deep) |
 | `?T` or a default | may be left out (or `null`); the default is used |
 
-Anything else (`mixed`, `iterable`, a union of two types, a pure enum) is refused when the class is built, with a message that names the parameter. Input keys that are not parameters are ignored, so nothing you did not declare can ever be set.
+Anything else (`mixed`, `iterable`, a union of two types, a pure enum) is refused when the class is built, with a message that names the parameter. Input keys that are not parameters never reach your object, so nothing you did not declare can ever be set.
+
+## Unknown fields
+
+By default an unknown name is ignored. That is safe, but the caller is not told: `?typ=incident` answers `200` with an unfiltered list. Make a class strict and it is a `422` that names each unknown field and the one it was probably meant to be:
+
+```php
+#[From(Source::Query, strict: true)]      // or #[From(strict: true)] to leave the source alone
+final readonly class RequestFilters { /* ... */ }
+```
+
+```json
+{"fields":{"typ":["Unknown field. Did you mean \"type\"?"]},"rules":{"typ":"unknown"}}
+```
+
+`'strict' => true` in `config/validation.php` does it for the whole project; a class can still say `#[From(strict: false)]`, for example for a webhook whose sender adds fields without notice. A nested request class follows the class it is nested in unless it says otherwise. The `_csrf` field of a form is never counted as unknown. A strict query class also refuses parameters other people add, such as `utm_source`, so use it for APIs rather than for pages people link to. Names that are not plain words are reported as `*`, never echoed. The OpenAPI document marks strict bodies with `additionalProperties: false`.
 
 ## Rules
 
@@ -156,9 +171,11 @@ final readonly class Even implements Rule
 
 ## Build and configuration
 
-`trunk build` reads every class in `app/Requests`, reports mistakes as build errors (with the class and parameter), and writes `build/validation.php`; production loads only that file. Development reads the classes directly, so an edit is live at once. Both run the same engine and give the same answers (a test compares them on random input).
+`trunk build` reads every request class, reports mistakes as build errors (with the class and parameter), and writes `build/validation.php`; production loads only that file. Development reads the classes directly, so an edit is live at once. Both run the same engine and give the same answers (a test compares them on random input).
 
-`config/validation.php`: `mode` (`development` or `compiled`), `requests` (discovered from `app/Requests/*.php`; add classes kept elsewhere by hand), `build`.
+The build knows a class when it is in a folder named `Requests` anywhere under `app/` (`app/Requests/Signup.php`, `app/Billing/Requests/PayInvoice.php`), when a `#[Body]` or `#[Query]` parameter names it, or when another request class refers to it. Development knows exactly the same classes and refuses any other with production's message, so a forgotten one fails the first time you use it, not after a deploy.
+
+`config/validation.php`: `mode` (`development` or `compiled`), `requests` (`RequestClasses::in($runtime->basePath . '/app', 'App')`; add classes kept elsewhere by hand), `strict` (above, default `false`), `build`.
 
 Measured on the development machine: validating a realistic registration takes about 7 µs, and a failing one about 5 µs, in both modes. What the build gives you is not speed but certainty: a broken request class fails `trunk build` and never reaches production.
 
@@ -177,7 +194,7 @@ Measured on the development machine: validating a realistic registration takes a
 | `X::$field needs one declared type ...` | untyped, `mixed`, or a union of two types | declare one type, optionally nullable |
 | `X::$field: #[Length] is not valid: ...` | a rule was configured wrongly | fix its arguments |
 | `X needs a public constructor` | the class has no constructor to read fields from | add one with promoted parameters |
-| `X is not a request class. List it in config/validation.php` | production build lacks the class | put it in `app/Requests`, run `trunk build` |
+| `X is not a request class. List it in config/validation.php` | the class is not in a `Requests` folder, not listed and not a handler parameter (development says so too) | move it to a `Requests` folder or add it to `requests`, then run `trunk build` |
 | `... cannot be compiled: constructor parameter $p must be a public property` | a custom rule keeps a value private | use promoted `public` parameters |
 
 Related: [HTTP](http.md) (errors and limits), [Views](views.md), [Auth](auth.md) (CSRF on forms), [API](API.md).

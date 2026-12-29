@@ -39,11 +39,13 @@ final class DocumentGenerator
      * @param array{title: string, version: string, description: string, servers: list<string>} $info
      * @param array<string, array<string, array<string, mixed>>>                                     $security middleware class => [scheme name => scheme], added to SECURITY
      * @param list<class-string>                                                                     $hidden   handler classes left out (the docs' own routes)
+     * @param bool                                                                                   $strict   the project's `validation.strict`
      */
     public function __construct(
         private readonly array $info,
         private readonly array $security = [],
         private readonly array $hidden = [],
+        private readonly bool $strict = false,
     ) {}
 
     /**
@@ -53,7 +55,7 @@ final class DocumentGenerator
      */
     public function generate(RouteTable $table): array
     {
-        $schemas = new SchemaBuilder();
+        $schemas = new SchemaBuilder(strict: $this->strict);
         $security = [...self::SECURITY, ...$this->security];
         $paths = [];
         $schemes = [];

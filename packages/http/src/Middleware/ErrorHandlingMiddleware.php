@@ -21,6 +21,7 @@ use Trunk\Http\Error\JsonErrorRenderer;
 use Trunk\Http\Error\RenderedError;
 use Trunk\Http\Error\TextErrorRenderer;
 use Trunk\Http\Exception\HttpException;
+use Trunk\Http\Kernel\RequestState;
 use Trunk\Logging\RequestContext;
 
 /**
@@ -66,7 +67,8 @@ final readonly class ErrorHandlingMiddleware implements MiddlewareInterface
         try {
             $context = $request?->getAttribute(RequestContext::class);
             $context = $context instanceof RequestContext ? $context : null;
-            $report = $this->handler->handle($error, new ErrorContext($context->kind ?? 'http', $context->requestId ?? null, $context->traceId ?? null, $this->debug));
+            $state = $request?->getAttribute(RequestState::class);
+            $report = $this->handler->handle($error, new ErrorContext($context->kind ?? 'http', $context->requestId ?? null, $context->traceId ?? null, $this->debug, $state instanceof RequestState ? $state->route : null));
             $rendered = $this->render($report, $this->negotiator->negotiate($request, $this->format), $request);
             $response = $this->responses->createResponse($report->status)
                 ->withHeader('Content-Type', $rendered->contentType)

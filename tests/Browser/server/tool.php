@@ -30,7 +30,7 @@ switch ($command) {
         file_put_contents($file, AuthTables::migration(new AuthSettings(), true));
         $migration = require $file;
         assert($migration instanceof \Trunk\Database\Migration\Migration);
-        ($migration->up)(new Schema($connection));
+        ($migration->up)(new Schema($connection), $connection);
         $hasher = new NativePasswordHasher(new PasswordSettings(memoryCost: 8192, timeCost: 1));
         $connection->table('users')->insert(['name' => 'Ada', 'email' => 'ada@example.com', 'password' => $hasher->hash('correct horse battery'), 'session_version' => '1']);
         echo "ok\n";

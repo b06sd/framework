@@ -37,6 +37,8 @@ final class Connection
 
     private ?Grammar $grammar = null;
 
+    private ?QueryLog $journal = null;
+
     /**
      * @param array<string, mixed> $config
      *
@@ -79,6 +81,24 @@ final class Connection
     public function log(): ?QueryLog
     {
         return $this->log;
+    }
+
+    /**
+     * Runs `$work` and records every statement that succeeds meanwhile (placeholders, never values).
+     *
+     * @internal used by the Migrator to say what a failed migration left behind
+     *
+     * @param Closure(): void $work
+     */
+    public function journal(QueryLog $journal, Closure $work): void
+    {
+        $this->journal = $journal;
+
+        try {
+            $work();
+        } finally {
+            $this->journal = null;
+        }
     }
 
     public function table(string $table): QueryBuilder
@@ -293,7 +313,9 @@ final class Connection
             throw QueryException::fromSqlState($sql, $this->sqlState($e), $e);
         }
 
-        $this->log?->record($sql, \count($bindings), (hrtime(true) - $started) / 1_000_000);
+        $milliseconds = (hrtime(true) - $started) / 1_000_000;
+        $this->log?->record($sql, \count($bindings), $milliseconds);
+        $this->journal?->record($sql, \count($bindings), $milliseconds);
 
         return $result;
     }

@@ -178,7 +178,7 @@ final readonly class PostController
         $title = \is_string($data['title'] ?? null) ? trim($data['title']) : '';
 
         if ($title === '') {
-            throw new HttpException(422, 'A post needs a title.');
+            throw new UserError(422, 'A post needs a title.');
         }
 
         $post = new Post(title: $title, body: \is_string($data['body'] ?? null) ? $data['body'] : '');

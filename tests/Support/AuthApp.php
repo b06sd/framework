@@ -58,7 +58,7 @@ final class AuthApp
         file_put_contents($file, AuthTables::migration(AuthSettings::fromConfiguration(new \Trunk\Foundation\Configuration(['auth' => $auth])), true));
         $migration = require $file;
         \assert($migration instanceof Migration);
-        ($migration->up)(new Schema($this->connection));
+        ($migration->up)(new Schema($this->connection), $this->connection);
         $this->harness = new KernelHarness(
             modules: [LoggingModule::class, DiagnosticsModule::class, DatabaseModule::class, HttpModule::class, AuthModule::class, AuthTestModule::class, ...$extraModules],
             configuration: [

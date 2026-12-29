@@ -97,7 +97,7 @@ final class PlanBuilder
             return null;
         }
 
-        $source = ($reflection->getAttributes(From::class)[0] ?? null)?->newInstance()->source;
+        $from = ($reflection->getAttributes(From::class)[0] ?? null)?->newInstance();
         $fields = [];
 
         foreach ($constructor->getParameters() as $parameter) {
@@ -108,7 +108,7 @@ final class PlanBuilder
             }
         }
 
-        return new Plan($class, $source, $fields);
+        return new Plan($class, $from?->source, $fields, $from?->strict);
     }
 
     /**

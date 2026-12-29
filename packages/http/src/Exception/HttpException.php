@@ -11,9 +11,9 @@ use Trunk\Error\ErrorCode;
 use Trunk\Error\PublicError;
 
 /**
- * Signals an HTTP error response. The exception message is for logs and debug output only; clients
- * receive the standard reason phrase and the error code. (To send a custom client-safe message,
- * write your own exception implementing PublicError.)
+ * Signals an HTTP error response. **The message is for logs and debug output only**; clients receive
+ * the standard reason phrase ("Conflict") and the error code. To refuse with a message the user should
+ * read, throw `Trunk\Error\UserError` instead.
  *
  * @api
  */
@@ -72,17 +72,7 @@ final class HttpException extends RuntimeException implements PublicError
 
     public function errorCode(): string
     {
-        return $this->errorCodeName ?? match ($this->statusCode) {
-            400 => ErrorCode::BadRequest->value,
-            401 => ErrorCode::AuthenticationRequired->value,
-            403 => ErrorCode::AccessDenied->value,
-            404 => ErrorCode::NotFound->value,
-            405 => ErrorCode::MethodNotAllowed->value,
-            413 => ErrorCode::PayloadTooLarge->value,
-            415 => ErrorCode::UnsupportedMediaType->value,
-            422 => ErrorCode::ValidationFailed->value,
-            default => $this->statusCode >= 500 ? ErrorCode::InternalError->value : 'HTTP_' . $this->statusCode,
-        };
+        return $this->errorCodeName ?? ErrorCode::forStatus($this->statusCode);
     }
 
     public function statusCode(): int

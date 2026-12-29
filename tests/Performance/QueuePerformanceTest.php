@@ -115,7 +115,7 @@ final class QueuePerformanceTest extends TestCase
         $migration = require $file;
         unlink($file);
         self::assertInstanceOf(Migration::class, $migration);
-        ($migration->up)(new Schema($connection));
+        ($migration->up)(new Schema($connection), $connection);
         $log->clear();
 
         return $connection;

@@ -75,7 +75,7 @@ final class QueueModuleTest extends TestCase
                 $db->execute('DROP TABLE IF EXISTS trunk_failed_jobs');
                 $migration = require $this->writeMigration();
                 self::assertInstanceOf(\Trunk\Database\Migration\Migration::class, $migration);
-                ($migration->up)(new \Trunk\Database\Schema\Schema($db));
+                ($migration->up)(new \Trunk\Database\Schema\Schema($db), $db);
                 $queue = $scope->get(Queue::class);
                 $worker = $scope->get(Worker::class);
                 self::assertInstanceOf(Queue::class, $queue);

@@ -18,6 +18,11 @@ final class MySqlSchemaGrammar extends SchemaGrammar
         return 'SELECT column_name FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = ? AND column_name = ?';
     }
 
+    public function compileIndexExists(): string
+    {
+        return 'SELECT index_name FROM information_schema.statistics WHERE table_schema = DATABASE() AND table_name = ? AND index_name = ? LIMIT 1';
+    }
+
     public function compileListTables(): string
     {
         return "SELECT table_name FROM information_schema.tables WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE'";

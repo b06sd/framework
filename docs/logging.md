@@ -96,7 +96,7 @@ To change a category's level per environment, read it from `.env` like the main 
 
 ## What Trunk itself logs
 
-Every failure goes through one error handler: an unexpected exception is an `error` with its trace; a client error (`4xx`) is a `notice`. A request no route answers (`404`/`405` from the router, which scanners send by the thousand) is one short `notice` naming the method and path (never the query string) instead of a trace. Turn `level` up to `warning` to hide client errors entirely.
+Every failure goes through one error handler: an unexpected exception is an `error` with its trace; a refusal (`4xx`) is ordinary traffic, so it is one short `notice` with the `reason` (the exception's message), `errorCode`, `status`, `route` and `requestId`. Its trace is a separate `debug` record with the same `requestId`: there in local development, and in production when you set `LOG_LEVEL=debug`. A request no route answers (`404`/`405` from the router) names the method and path (never the query string) and has no trace. Turn `level` up to `warning` to hide client errors entirely.
 
 ## Coming from Microsoft.Extensions.Logging?
 

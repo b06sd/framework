@@ -38,6 +38,8 @@ final readonly class RequestValidator implements InputBinder
      */
     public function validate(string $class, ServerRequestInterface $request): object
     {
+        $this->plans->assertListed($class);
+
         return $this->read($class, $request, $this->plans->plan($class)->source ?? $this->source($request));
     }
 
@@ -64,7 +66,7 @@ final readonly class RequestValidator implements InputBinder
             Source::Query => $request->getQueryParams(),
         };
 
-        return $this->validator->validate($class, $input, $source);
+        return $this->validator->validated($class, $input, $source);
     }
 
     private function source(ServerRequestInterface $request): Source

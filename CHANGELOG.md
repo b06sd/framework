@@ -4,6 +4,16 @@ Notable changes per release. Public API changes are described in `UPGRADE.md`.
 
 ## Unreleased
 
+* Added: `Trunk\Error\UserError(409, 'That slot is taken.', 'SLOT_TAKEN')`, a refusal whose message the user reads. `HttpException` still sends only the standard phrase, and its documentation now says so first; the guides that showed `new HttpException(422, 'message')` for this were wrong and use `UserError`.
+* Added: strict input. `#[From(Source::Json, strict: true)]` on a request class, or `'strict' => true` in `config/validation.php`, answers `422` for a field name the class does not have, naming it and the closest field that was not sent. Off by default. The OpenAPI document says `additionalProperties: false` for such bodies. `#[From]`'s source is now optional.
+* Added: migrations can change data: `up: function (Schema $schema, Connection $db): void`. Closures that take only `Schema` work as before.
+* Added: `$table->renameColumn('from', 'to')` and `Schema::hasIndex($table, $index)`.
+* Added: `TestClient::actingAs($userId)` (a session) and `actingWithToken($userId, $abilities)` (an API token) sign in without a password, and `TestApp` hashes passwords at the lowest cost. The cheap hasher refuses to run in production and `trunk build` refuses it.
+* Added: request classes are found in every folder named `Requests` under `app/` (`RequestClasses::in()` in `config/validation.php`), not only `app/Requests`.
+* Changed: development refuses a request class that `trunk build` would not find, with the same message as production. Before, it worked (and tests passed) until the deploy, when the endpoint answered 500.
+* Changed: every refusal (a public error below 500) is one short log line (`reason`, `errorCode`, `status`, `route`, `requestId`); its trace is a separate `debug` record. Server errors keep their trace.
+* Fixed: a column with a foreign key can be added to an existing table on SQLite (`ADD COLUMN ... REFERENCES`), which was refused although SQLite supports and enforces it.
+* Fixed: when a migration fails on MySQL, which cannot roll back table changes, the error lists the statements that had already run and the one that failed.
 * Added: the `api-tokens` capability (`trunkphp/api-tokens`, `Trunk\ApiTokens`): `/account/tokens`, a page where signed-in users create, see and revoke their own API tokens. Creating one needs the password again (throttled like a login); the token is shown once, in that response only, and never stored; a form sent twice makes one token; someone else's token answers like one that does not exist; at most `api_tokens.max_active` active tokens per user; abilities offered from `api_tokens.abilities`. The page is published into the project as `resources/views/account/tokens.tusk.php`, yours to change. `trunk package:install api-tokens`.
 * Added: `Auth::confirmPassword($password)`, to ask a signed-in user for their password again before something sensitive; failures are throttled like logins.
 * Added: a built-in capability can publish views (`Capability::$views`), copied into `resources/views` on install and never overwritten.

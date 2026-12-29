@@ -20,8 +20,10 @@ use Trunk\Error\ErrorReport;
 use Trunk\Error\ErrorReporter;
 use Trunk\Error\ExceptionHandler;
 use Trunk\Error\PublicError;
+use Trunk\Error\UserError;
 use Trunk\Error\ValidationException;
 use Trunk\Http\Exception\HttpException;
+use Trunk\Tests\Support\RecordingLogger;
 
 final class ExceptionHandlerTest extends TestCase
 {
@@ -143,42 +145,67 @@ final class ExceptionHandlerTest extends TestCase
         $handler->handle(new LogicException('bug'), new ErrorContext('job', 'job_3'));
 
         // Assert
-        self::assertSame('notice', $logger->records[0][0]);
-        self::assertSame('error', $logger->records[1][0]);
+        self::assertSame(['notice', 'debug', 'error'], array_column($logger->records, 0));
         self::assertSame(['NOT_FOUND', 404, 'http', 'req_9', 'trace_9'], [$logger->records[0][2]['errorCode'], $logger->records[0][2]['status'], $logger->records[0][2]['kind'], $logger->records[0][2]['requestId'], $logger->records[0][2]['traceId']]);
-        self::assertInstanceOf(LogicException::class, $logger->records[1][2]['exception']);
-        self::assertSame('job', $logger->records[1][2]['kind']);
+        self::assertInstanceOf(LogicException::class, $logger->records[2][2]['exception']);
+        self::assertSame('job', $logger->records[2][2]['kind']);
     }
 
-    public function test_a_route_miss_is_one_short_line_while_every_other_error_keeps_its_exception(): void
+    public function test_a_refusal_is_one_short_line_with_its_trace_at_debug_and_a_server_error_keeps_its_exception(): void
     {
         // Arrange
-        $logger = new class extends AbstractLogger {
-            /** @var list<array<array-key, mixed>> */
-            public array $contexts = [];
-
-            public function log($level, string|Stringable $message, array $context = []): void
-            {
-                $this->contexts[] = $context;
-            }
-        };
-        $handler = new ExceptionHandler($logger);
+        [$misses, $refusals, $failures] = [new RecordingLogger(), new RecordingLogger(), new RecordingLogger()];
 
         // Act
-        $handler->handle(HttpException::notFound('The router has no route for GET /wp-login.php.', ErrorCode::RouteNotFound->value));
-        $handler->handle(HttpException::methodNotAllowed(['GET'], 'The router does not allow DELETE /users.'));
-        $handler->handle(HttpException::notFound('Customer 7 is gone.'));
-        $handler->handle(new HttpException(403, 'Policy refused.'));
-        $handler->handle(new LogicException('bug'));
+        new ExceptionHandler($misses)->handle(HttpException::notFound('The router has no route for GET /wp-login.php.', ErrorCode::RouteNotFound->value));
+        new ExceptionHandler($misses)->handle(HttpException::methodNotAllowed(['GET'], 'The router does not allow DELETE /users.'));
+        new ExceptionHandler($refusals)->handle(new UserError(409, 'That slot is taken.', 'SLOT_TAKEN'), new ErrorContext('http', 'req_1', route: 'slots.book'));
+        new ExceptionHandler($failures)->handle(new HttpException(503, 'The replica is behind.'));
+        new ExceptionHandler($failures)->handle(new LogicException('bug'));
+
+        self::assertSame(['The router has no route for GET /wp-login.php.', 'The router does not allow DELETE /users.'], array_column($misses->contexts, 'reason'));
+        self::assertSame(['notice', 'notice'], array_column($misses->records, 0), 'a route miss has no trace, even at debug');
+        self::assertSame(['notice', 'debug'], array_column($refusals->records, 0));
+        self::assertSame(['reason' => 'That slot is taken.', 'errorCode' => 'SLOT_TAKEN', 'status' => 409, 'route' => 'slots.book', 'kind' => 'http', 'requestId' => 'req_1', 'traceId' => null], $refusals->contexts[0]);
+        self::assertInstanceOf(UserError::class, $refusals->contexts[1]['exception'] ?? null);
+        self::assertSame('req_1', $refusals->contexts[1]['requestId'] ?? null);
+        self::assertSame(['error', 'error'], array_column($failures->records, 0));
+        self::assertCount(2, array_filter(array_column($failures->contexts, 'exception'), static fn(mixed $e): bool => $e instanceof Throwable), 'a failure of the server keeps its trace, public or not');
+    }
+
+    public function test_a_user_error_reaches_the_client_word_for_word_with_its_code_and_details(): void
+    {
+        // Arrange
+        $handler = new ExceptionHandler();
+
+        // Act
+        $named = $handler->handle(new UserError(422, 'Choose a team.', 'TEAM_REQUIRED', ['teams' => [1, 2]]));
+        $plain = $handler->handle(new UserError(409, 'That slot is taken.'));
+        $http = $handler->handle(new HttpException(422, 'Choose a team.'));
 
         // Assert
-        self::assertSame(['reason' => 'The router has no route for GET /wp-login.php.'], array_intersect_key($logger->contexts[0], ['reason' => 1, 'exception' => 1]));
-        self::assertSame(['reason' => 'The router does not allow DELETE /users.'], array_intersect_key($logger->contexts[1], ['reason' => 1, 'exception' => 1]));
+        self::assertSame([422, 'TEAM_REQUIRED', 'Choose a team.', ['teams' => [1, 2]]], [$named->status, $named->code, $named->message, $named->details]);
+        self::assertSame([409, 'HTTP_409', 'That slot is taken.', []], [$plain->status, $plain->code, $plain->message, $plain->details]);
+        self::assertSame('Unprocessable Content', $http->message, 'an HttpException still keeps its message to the log');
+    }
 
-        foreach ([2, 3, 4] as $index) {
-            self::assertInstanceOf(Throwable::class, $logger->contexts[$index]['exception'] ?? null, 'an application 404, a 403 and a 500 keep the trace');
-            self::assertArrayNotHasKey('reason', $logger->contexts[$index]);
+    public function test_a_user_error_refuses_a_server_status_an_empty_message_and_a_malformed_code(): void
+    {
+        // Arrange
+        $rejected = [];
+
+        // Act
+        foreach ([[500, 'x', null], [200, 'x', null], [422, ' ', null], [422, 'x', 'lower case']] as [$status, $message, $code]) {
+            try {
+                new UserError($status, $message, $code);
+            } catch (InvalidArgumentException $e) {
+                $rejected[] = $e->getMessage();
+            }
         }
+
+        // Assert
+        self::assertCount(4, $rejected);
+        self::assertStringContainsString('use HttpException', $rejected[2]);
     }
 
     public function test_a_failing_logger_or_reporter_never_becomes_a_second_error_and_other_reporters_still_run(): void

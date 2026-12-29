@@ -16,6 +16,11 @@ final class SqliteSchemaGrammar extends SchemaGrammar
         return 'SELECT name FROM pragma_table_info(?) WHERE name = ?';
     }
 
+    public function compileIndexExists(): string
+    {
+        return "SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = ? AND name = ?";
+    }
+
     public function compileListTables(): string
     {
         return "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite!_%' ESCAPE '!'";
@@ -52,9 +57,13 @@ final class SqliteSchemaGrammar extends SchemaGrammar
         };
     }
 
-    protected function supportsAddForeignKey(): bool
+    /**
+     * SQLite has no ADD CONSTRAINT, but accepts and enforces `ADD COLUMN ... REFERENCES ...`. The
+     * column must be nullable when the table already has rows, since they have nothing to refer to.
+     */
+    protected function addsForeignKeyInline(): bool
     {
-        return false;
+        return true;
     }
 
     protected function compileDropIndex(string $table, string $name): string

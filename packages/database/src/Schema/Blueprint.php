@@ -26,6 +26,9 @@ final class Blueprint
     /** @var list<string> */
     private array $dropIndexes = [];
 
+    /** @var array<string, string> */
+    private array $renames = [];
+
     /** @var list<string> */
     private array $primaryKey = [];
 
@@ -147,6 +150,17 @@ final class Blueprint
         $this->primaryKey = $this->names($columns);
     }
 
+    /**
+     * Renames a column, keeping its data, indexes and foreign keys. Renames run first, so the rest of
+     * the same `Schema::table()` call uses the new name.
+     */
+    public function renameColumn(string $from, string $to): void
+    {
+        Identifier::assertSimple($from);
+        Identifier::assertSimple($to);
+        $this->renames[$from] = $to;
+    }
+
     public function dropColumn(string ...$columns): void
     {
         foreach ($columns as $column) {
@@ -197,6 +211,14 @@ final class Blueprint
     public function primaryKey(): array
     {
         return $this->primaryKey;
+    }
+
+    /**
+     * @return array<string, string> old name => new name
+     */
+    public function renamedColumns(): array
+    {
+        return $this->renames;
     }
 
     /**

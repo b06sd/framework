@@ -33,7 +33,7 @@ final class QueueDriverTest extends TestCase
             $migration = require $file;
             unlink($file);
             self::assertInstanceOf(Migration::class, $migration);
-            ($migration->up)(new Schema($connection));
+            ($migration->up)(new Schema($connection), $connection);
 
             return new DatabaseDriver($connection);
         }];

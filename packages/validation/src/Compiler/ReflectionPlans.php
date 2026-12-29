@@ -22,4 +22,6 @@ final class ReflectionPlans implements Plans
     {
         return $this->plans[$class] ??= $this->builder->plan($class);
     }
+
+    public function assertListed(string $class): void {}   // it has no list: see ConfiguredPlans
 }

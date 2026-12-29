@@ -40,7 +40,7 @@ Never keep an uploaded file under the name, or with the type, the client gave it
 $file = $request->getUploadedFiles()['avatar'] ?? null;
 
 if (!$file instanceof UploadedFileInterface) {
-    throw new HttpException(422, 'Choose a picture to upload.');
+    throw new UserError(422, 'Choose a picture to upload.');
 }
 
 $path = $this->storage->storeUpload($file, 'avatars', ['image/png', 'image/jpeg', 'image/webp']);

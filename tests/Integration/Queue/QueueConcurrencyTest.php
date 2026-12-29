@@ -136,7 +136,7 @@ final class QueueConcurrencyTest extends TestCase
         $migration = require $file;
         unlink($file);
         self::assertInstanceOf(Migration::class, $migration);
-        ($migration->up)($schema);
+        ($migration->up)($schema, $connection);
         $schema->create('trunk_qt_runs', function (Blueprint $t): void {
             $t->id();
             $t->integer('job_number');

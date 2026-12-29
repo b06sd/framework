@@ -13,6 +13,9 @@ final class RecordingLogger extends AbstractLogger
     /** @var list<array{string, string}> */
     public array $records = [];
 
+    /** @var list<array<array-key, mixed>> the context of each record */
+    public array $contexts = [];
+
     public function __construct(private readonly bool $throws = false) {}
 
     /**
@@ -25,5 +28,6 @@ final class RecordingLogger extends AbstractLogger
         }
 
         $this->records[] = [\is_string($level) ? $level : 'unknown', (string) $message];
+        $this->contexts[] = $context;
     }
 }

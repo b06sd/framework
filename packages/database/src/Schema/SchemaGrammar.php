@@ -27,6 +27,11 @@ abstract class SchemaGrammar
     abstract public function compileColumnExists(): string;
 
     /**
+     * Bindings [table, index].
+     */
+    abstract public function compileIndexExists(): string;
+
+    /**
      * SQL returning one column of table names in the current schema.
      */
     abstract public function compileListTables(): string;
@@ -43,6 +48,10 @@ abstract class SchemaGrammar
      */
     public function compileCreate(Blueprint $blueprint): array
     {
+        if ($blueprint->renamedColumns() !== []) {
+            throw new SchemaException(\sprintf('renameColumn() changes an existing table: use $schema->table(\'%s\', ...), not create().', $blueprint->table));
+        }
+
         $definitions = array_map($this->columnDefinition(...), $blueprint->columns());
 
         if ($blueprint->primaryKey() !== []) {
@@ -76,14 +85,15 @@ abstract class SchemaGrammar
         $table = $this->quote($blueprint->table);
         $statements = [];
 
+        foreach ($blueprint->renamedColumns() as $from => $to) {
+            $statements[] = 'ALTER TABLE ' . $table . ' RENAME COLUMN ' . $this->quote($from) . ' TO ' . $this->quote($to);
+        }
+
         foreach ($blueprint->columns() as $column) {
-            $statements[] = 'ALTER TABLE ' . $table . ' ADD COLUMN ' . $this->columnDefinition($column);
+            $inline = $column->referencesTable !== null && $this->addsForeignKeyInline();
+            $statements[] = 'ALTER TABLE ' . $table . ' ADD COLUMN ' . $this->columnDefinition($column) . ($inline ? ' ' . $this->references($column) : '');
 
-            if ($column->referencesTable !== null) {
-                if (!$this->supportsAddForeignKey()) {
-                    throw new SchemaException('This database cannot add a foreign key to an existing table. Create the table with the foreign key instead.');
-                }
-
+            if ($column->referencesTable !== null && !$inline) {
                 $statements[] = 'ALTER TABLE ' . $table . ' ADD CONSTRAINT ' . $this->quote($blueprint->table . '_' . $column->name . '_foreign') . ' ' . $this->foreignKey($column);
             }
         }
@@ -125,9 +135,13 @@ abstract class SchemaGrammar
 
     abstract protected function compileDropIndex(string $table, string $name): string;
 
-    protected function supportsAddForeignKey(): bool
+    /**
+     * True where a new column carries its foreign key itself (`ADD COLUMN ... REFERENCES ...`) because
+     * the database has no `ADD CONSTRAINT`.
+     */
+    protected function addsForeignKeyInline(): bool
     {
-        return true;
+        return false;
     }
 
     protected function literal(string $value): string
@@ -190,6 +204,11 @@ abstract class SchemaGrammar
 
     private function foreignKey(Column $column): string
     {
+        return 'FOREIGN KEY (' . $this->quote($column->name) . ') ' . $this->references($column);
+    }
+
+    private function references(Column $column): string
+    {
         Identifier::assertSimple((string) $column->referencesTable);
         Identifier::assertSimple($column->referencesColumn);
         $action = $column->onDelete === null ? '' : ' ON DELETE ' . match ($column->onDelete) {
@@ -200,6 +219,6 @@ abstract class SchemaGrammar
             default => throw new SchemaException('onDelete() must be "cascade", "restrict", "set null" or "no action".'),
         };
 
-        return 'FOREIGN KEY (' . $this->quote($column->name) . ') REFERENCES ' . $this->quote((string) $column->referencesTable) . ' (' . $this->quote($column->referencesColumn) . ')' . $action;
+        return 'REFERENCES ' . $this->quote((string) $column->referencesTable) . ' (' . $this->quote($column->referencesColumn) . ')' . $action;
     }
 }

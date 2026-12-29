@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Trunk\Tests\Integration\Console;
 
+use LogicException;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\TestCase;
 use Trunk\Database\Connection\ConnectionFactory;
@@ -74,6 +75,51 @@ final class TestingKitEndToEndTest extends TestCase
         $login->assertRedirect('/account');
         $account->assertOk()->assertSee('ada@example.com');
         $anonymous->assertStatus(401);
+    }
+
+    #[RunInSeparateProcess]
+    public function test_acting_as_a_user_needs_no_password_and_test_logins_are_cheap_without_weakening_stored_hashes(): void
+    {
+        // Arrange
+        $this->project = $project = new ScaffoldedProject('acting', 'web');
+
+        foreach ([['package:install', 'database'], ['package:install', 'auth'], ['package:install', 'console'], ['auth:table', '--users'], ['migrate']] as $command) {
+            $project->trunk($command);
+        }
+
+        $this->seedUser($project->directory, 'ada@example.com', 'correct horse battery');
+        $this->seedUser($project->directory, 'grace@example.com', 'another long password');
+        $this->writeAccountController($project->directory);
+        $this->writeLoginView($project->directory);
+        $this->addRoutes($project->directory);
+        file_put_contents($project->directory . '/routes/web.php', str_replace('};', "    \$routes->get('/api/me', [AccountController::class, 'show'], middleware: [SessionMiddleware::class, \\Trunk\\Auth\\Http\\RequireToken::class]);\n};", (string) file_get_contents($project->directory . '/routes/web.php')));
+        require_once $project->directory . '/vendor/autoload.php';
+        $database = new ConnectionFactory()->make('check', ['driver' => 'sqlite', 'database' => $project->directory . '/storage/database.sqlite']);
+        $stored = $database->table('users')->where('id', 1)->value('password');
+
+        // Act
+        $client = TestApp::client($project->directory);
+        $ada = $client->actingAs(1)->get('/account');
+        $grace = $client->actingAs('2')->get('/account');
+        $byToken = TestApp::client($project->directory)->actingWithToken(2, ['read'])->get('/api/me');
+        $noToken = TestApp::client($project->directory)->actingAs(2)->get('/api/me');
+        $login = TestApp::client($project->directory);
+        $loggedIn = $login->post('/login', ['_csrf' => $login->get('/login')->csrfToken(), 'email' => 'ada@example.com', 'password' => 'correct horse battery']);
+
+        // Assert
+        $ada->assertOk()->assertSee('ada@example.com');
+        $grace->assertOk()->assertSee('grace@example.com')->assertDontSee('ada@example.com');
+        $byToken->assertOk()->assertSee('grace@example.com');
+        $noToken->assertStatus(401);
+        $loggedIn->assertRedirect('/account');
+        self::assertSame($stored, $database->table('users')->where('id', 1)->value('password'), 'a test login keeps the strong hash');
+
+        try {
+            $client->actingAs(99);
+            self::fail('Expected a LogicException.');
+        } catch (LogicException $e) {
+            self::assertStringContainsString('no user with id "99"', $e->getMessage());
+        }
     }
 
     private function seedUser(string $root, string $email, string $password): void

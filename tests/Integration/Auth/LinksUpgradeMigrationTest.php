@@ -57,14 +57,14 @@ final class LinksUpgradeMigrationTest extends TestCase
             self::assertInstanceOf(Migration::class, $migration);
 
             // Act
-            ($migration->up)($schema);
+            ($migration->up)($schema, $connection);
 
             // Assert
             self::assertTrue($schema->hasTable('trunk_up_links'));
             self::assertTrue($schema->hasColumn('trunk_up_users', 'email_verified_at'));
             self::assertSame(1, $connection->table('trunk_up_users')->whereNull('email_verified_at')->count(), 'existing users are kept, unverified');
 
-            ($migration->down)($schema);
+            ($migration->down)($schema, $connection);
             self::assertFalse($schema->hasTable('trunk_up_links'));
         } finally {
             unlink($file);
