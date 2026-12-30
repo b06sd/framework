@@ -50,22 +50,24 @@ final readonly class ExceptionHandler
 
         if ($error instanceof PublicError) {
             $status = $error->statusCode();
+            // A UserError is always a decision of the application, never a fault, also when it is a 503.
+            $level = $status < 500 ? LogLevel::NOTICE : ($error instanceof UserError ? LogLevel::WARNING : LogLevel::ERROR);
 
-            return new ErrorReport($status, $error->errorCode(), $error->publicMessage(), $context->requestId, true, $status >= 500 ? LogLevel::ERROR : LogLevel::NOTICE, $internalCode, $error->details(), $error, $debug);
+            return new ErrorReport($status, $error->errorCode(), $error->publicMessage(), $context->requestId, true, $level, $internalCode, $error->details(), $error, $debug);
         }
 
         return new ErrorReport(500, ErrorCode::InternalError->value, 'An unexpected error occurred.', $context->requestId, false, LogLevel::ERROR, $internalCode, [], $error, $debug);
     }
 
     /**
-     * An error of the server is logged with its stack trace. A refusal (a public error below 500) is
-     * ordinary traffic: one short line saying what, why and where, so that a flood of them cannot bury
+     * An error of the server is logged with its stack trace. A refusal (a public error below 500, or
+     * a UserError) is ordinary traffic: one short line saying what, why and where, so that a flood of them cannot bury
      * the real faults. Its trace is a second record at DEBUG, except for a request no route answers,
      * where the trace is only framework frames.
      */
     private function log(Throwable $error, ErrorReport $report, ErrorContext $context): void
     {
-        $refusal = $report->public && $report->status < 500;
+        $refusal = $report->public && $report->level !== LogLevel::ERROR;
 
         try {
             $this->logger?->log($report->level, $report->public ? 'Request failed with a public error.' : ($context->kind === 'http' ? 'Unhandled exception while handling the request.' : 'Unhandled exception.'), [

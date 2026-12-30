@@ -99,6 +99,8 @@ final class TestClient
     }
 
     /**
+     * The query goes in the URL (`/orders?status=open`), in `$query`, or both; on the same name `$query` wins.
+     *
      * @param array<string, mixed> $query
      */
     public function get(string $uri, array $query = []): TestResponse
@@ -174,9 +176,9 @@ final class TestClient
         $request = new ServerRequest($method, 'http://app.test' . $uri, ['Accept' => 'application/json', ...$this->headers])
             ->withAttribute(ServerRequestCreator::CLIENT_IP_ATTRIBUTE, $this->address);
 
-        if ($query !== []) {
-            $request = $request->withQueryParams($query);
-        }
+        // PHP fills $_GET from the URL on a real server; here that is up to us.
+        parse_str($request->getUri()->getQuery(), $fromUrl);
+        $request = $request->withQueryParams(array_replace($fromUrl, $query));
 
         if ($this->cookies !== []) {
             $request = $request->withCookieParams($this->cookies);

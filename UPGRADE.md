@@ -2,6 +2,12 @@
 
 Public API changes are listed here (see `docs/API.md` for what counts as public). Newest first.
 
+## 0.2.1
+
+* `TestClient` now sends the query string of a URL. A test that wrote `get('/orders?status=open')` was testing the unfiltered page; if it fails now, look at what it asserts.
+* `RequestClasses::in()` skips what is around an inner `Requests` folder, so a filter for a module named `Requests` can go. Classes placed directly in an outer `Requests` folder that also has an inner one are no longer listed.
+* `UserError` has a new last argument, `retryAfter`, and accepts 503; `ErrorCode` has a new case, `ServiceUnavailable`: code that `match`es over every case needs an arm for it.
+
 ## 0.2.0
 
 * To upgrade, change the constraint: `composer require trunkphp/framework:^0.2 -W`, then run `trunk build`. A `^0.1` constraint stays on 0.1.x.

@@ -58,6 +58,7 @@ Order per request: global, error handling, routing, group/route middleware (oute
 | You throw | Client sees |
 | --- | --- |
 | `new UserError(409, 'That slot is taken.', 'SLOT_TAKEN')` | The status, **your message**, the code and the request id |
+| `new UserError(503, 'Bookings reopen at noon.', retryAfter: 3600)` | The same, with a `Retry-After` header |
 | `HttpException::notFound()`, `new HttpException(403, 'reason', headers: [...], code: 'MY_CODE')` | The status, its standard phrase ("Forbidden"), the code and the request id. **The message is for the log only** |
 | `ValidationException::field('email', 'Already registered.')` | `422` with the message next to the field |
 | anything else | `500`, code `INTERNAL_ERROR`, a request id, **nothing else** |
@@ -66,7 +67,7 @@ Order per request: global, error handling, routing, group/route middleware (oute
 {"error":{"code":"NOT_FOUND","message":"Not Found","requestId":"req_01M2..."}}
 ```
 
-`Trunk\Error\UserError` is for refusals a person can act on, so it takes only a 4xx status and its message is sent word for word: never put internals or other people's data in it. An exception of your own can do the same by implementing `Trunk\Error\PublicError`.
+`Trunk\Error\UserError` is for refusals a person can act on, so it takes a 4xx status, or 503 for "not now, try again later" (logged as one `warning` line, not as a fault), and its message is sent word for word: never put internals or other people's data in it. An exception of your own can do the same by implementing `Trunk\Error\PublicError`.
 
 In `local` with `APP_DEBUG=1` the response adds the exception, the source lines (for a template failure, the template lines), a trace without arguments and the request with secret headers redacted. Force a format with `errors.format` (`auto`, `json`, `html`, `text`). Your own error pages: `resources/views/errors/404.tusk.php` and `error.tusk.php`. Bad input is a `422` with a field-by-field list: see [Validation](validation.md).
 

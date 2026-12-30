@@ -30,7 +30,16 @@ final readonly class RequestClassList
      */
     public function plans(): array
     {
-        return new PlanBuilder()->all([...self::configured($this->configuration), ...$this->inputClasses()]);
+        $configured = self::configured($this->configuration);
+        $classes = [...$configured, ...$this->inputClasses()];
+
+        try {
+            return new PlanBuilder()->all($classes);
+        } catch (CompilationException $e) {
+            $hint = $this->misplaced($configured);
+
+            throw $hint === null ? $e : new CompilationException([$hint, ...$e->errors]);
+        }
     }
 
     /**
@@ -46,6 +55,30 @@ final readonly class RequestClassList
     public static function missing(string $class): LogicException
     {
         return new LogicException(\sprintf('%s is not a request class. List it in config/validation.php and run `trunk build`.', $class));
+    }
+
+    /**
+     * A module named `Requests` looks like a folder of request classes to `RequestClasses::in()`. The
+     * errors that follow are about its services and whatever these refer to, so say first where the
+     * classes came from.
+     *
+     * @param list<string> $configured
+     */
+    private function misplaced(array $configured): ?string
+    {
+        foreach ($configured as $class) {
+            if (preg_match('/^(.*\\\\Requests)\\\\.+\\\\/', $class, $match) !== 1) {
+                continue;
+            }
+
+            try {
+                new PlanBuilder()->plan($class);
+            } catch (CompilationException) {
+                return \sprintf('%s is listed as a request class because it is under a folder named Requests (%s). If that folder is a module, put its request classes in a Requests folder of their own inside it: then only those count.', $class, $match[1]);
+            }
+        }
+
+        return null;
     }
 
     /**

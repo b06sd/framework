@@ -2,6 +2,12 @@
 
 Notable changes per release. Public API changes are described in `UPGRADE.md`.
 
+## 0.2.1
+
+* Fixed: `TestClient` ignored a query string in the URL, so `get('/orders?status=bogus')` tested the unfiltered page. It now arrives as on a real server, for every method; values passed as an array win over it. **A test that passed because of this may now fail.**
+* Fixed: `RequestClasses::in()` took every class of a module named `Requests` for a request class. When a `Requests` folder has another one inside it, only the inner one counts. If the module has none, the build error now says first which folder a class was listed for, and what to do.
+* Added: `UserError` accepts 503 ("not now, try again later"), code `SERVICE_UNAVAILABLE`, logged as one `warning` line instead of an error with a trace. `retryAfter: 60` sends the `Retry-After` header, with any status it takes.
+
 ## 0.2.0
 
 * Added: `Trunk\Error\UserError(409, 'That slot is taken.', 'SLOT_TAKEN')`, a refusal whose message the user reads. `HttpException` still sends only the standard phrase, and its documentation now says so first; the guides that showed `new HttpException(422, 'message')` for this were wrong and use `UserError`.

@@ -195,7 +195,7 @@ final class ExceptionHandlerTest extends TestCase
         $rejected = [];
 
         // Act
-        foreach ([[500, 'x', null], [200, 'x', null], [422, ' ', null], [422, 'x', 'lower case']] as [$status, $message, $code]) {
+        foreach ([[500, 'x', null], [200, 'x', null], [422, ' ', null], [422, 'x', 'lower case'], [502, 'x', null]] as [$status, $message, $code]) {
             try {
                 new UserError($status, $message, $code);
             } catch (InvalidArgumentException $e) {
@@ -204,8 +204,24 @@ final class ExceptionHandlerTest extends TestCase
         }
 
         // Assert
-        self::assertCount(4, $rejected);
+        self::assertCount(5, $rejected);
         self::assertStringContainsString('use HttpException', $rejected[2]);
+    }
+
+    public function test_a_user_error_can_say_not_now_and_is_logged_as_a_refusal(): void
+    {
+        // Arrange
+        $logger = new RecordingLogger();
+
+        // Act
+        $report = new ExceptionHandler($logger)->handle(new UserError(503, 'This channel is closed for now.', retryAfter: 60));
+
+        // Assert
+        self::assertSame([503, 'SERVICE_UNAVAILABLE', 'This channel is closed for now.'], [$report->status, $report->code, $report->message]);
+        self::assertSame(['warning', 'debug'], array_column($logger->records, 0));
+        self::assertSame('This channel is closed for now.', $logger->contexts[0]['reason'] ?? null);
+        $this->expectException(InvalidArgumentException::class);
+        new UserError(503, 'x', retryAfter: 0);
     }
 
     public function test_a_failing_logger_or_reporter_never_becomes_a_second_error_and_other_reporters_still_run(): void

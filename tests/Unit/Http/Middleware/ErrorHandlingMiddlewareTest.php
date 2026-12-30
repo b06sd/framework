@@ -10,6 +10,7 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use RuntimeException;
 use Throwable;
+use Trunk\Error\UserError;
 use Trunk\Http\Exception\HttpException;
 use Trunk\Http\Factory\HttpFactory;
 use Trunk\Http\Message\ServerRequest;
@@ -32,6 +33,20 @@ final class ErrorHandlingMiddlewareTest extends TestCase
         self::assertSame('Method Not Allowed', (string) $response->getBody());
         self::assertSame('nosniff', $response->getHeaderLine('X-Content-Type-Options'));
         self::assertSame('text/plain; charset=utf-8', $response->getHeaderLine('Content-Type'));
+    }
+
+    public function test_a_user_error_sends_its_message_and_when_to_try_again(): void
+    {
+        // Arrange
+        $middleware = new ErrorHandlingMiddleware(new HttpFactory());
+
+        // Act
+        $later = $middleware->process(new ServerRequest('GET', '/'), $this->failing(new UserError(503, 'Bookings reopen at noon.', retryAfter: 3600)));
+        $plain = $middleware->process(new ServerRequest('GET', '/'), $this->failing(new UserError(503, 'Closed for now.')));
+
+        // Assert
+        self::assertSame([503, '3600', 'Bookings reopen at noon.'], [$later->getStatusCode(), $later->getHeaderLine('Retry-After'), (string) $later->getBody()]);
+        self::assertFalse($plain->hasHeader('Retry-After'));
     }
 
     public function test_unexpected_errors_become_a_generic_500_and_are_logged(): void

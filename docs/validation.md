@@ -173,7 +173,7 @@ final readonly class Even implements Rule
 
 `trunk build` reads every request class, reports mistakes as build errors (with the class and parameter), and writes `build/validation.php`; production loads only that file. Development reads the classes directly, so an edit is live at once. Both run the same engine and give the same answers (a test compares them on random input).
 
-The build knows a class when it is in a folder named `Requests` anywhere under `app/` (`app/Requests/Signup.php`, `app/Billing/Requests/PayInvoice.php`), when a `#[Body]` or `#[Query]` parameter names it, or when another request class refers to it. Development knows exactly the same classes and refuses any other with production's message, so a forgotten one fails the first time you use it, not after a deploy.
+The build knows a class when it is in a folder named `Requests` anywhere under `app/` (`app/Requests/Signup.php`, `app/Billing/Requests/PayInvoice.php`), when a `#[Body]` or `#[Query]` parameter names it, or when another request class refers to it. Development knows exactly the same classes and refuses any other with production's message, so a forgotten one fails the first time you use it, not after a deploy. A module that is itself named `Requests` keeps its request classes in a `Requests` folder of its own (`app/Modules/Requests/Requests`); then only that inner folder counts.
 
 `config/validation.php`: `mode` (`development` or `compiled`), `requests` (`RequestClasses::in($runtime->basePath . '/app', 'App')`; add classes kept elsewhere by hand), `strict` (above, default `false`), `build`.
 

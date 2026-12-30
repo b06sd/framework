@@ -13,6 +13,7 @@ use Psr\Log\LoggerInterface;
 use Throwable;
 use Trunk\Error\ErrorContext;
 use Trunk\Error\ExceptionHandler;
+use Trunk\Error\UserError;
 use Trunk\Http\Error\ErrorFormat;
 use Trunk\Http\Error\ErrorNegotiator;
 use Trunk\Http\Error\ErrorRenderer;
@@ -79,7 +80,13 @@ final readonly class ErrorHandlingMiddleware implements MiddlewareInterface
                 $response = $response->withHeader('X-Request-Id', $report->requestId);
             }
 
-            foreach ([...($error instanceof HttpException ? $error->headers : []), ...$rendered->headers] as $name => $value) {
+            $headers = match (true) {
+                $error instanceof HttpException => $error->headers,
+                $error instanceof UserError && $error->retryAfter !== null => ['Retry-After' => (string) $error->retryAfter],
+                default => [],
+            };
+
+            foreach ([...$headers, ...$rendered->headers] as $name => $value) {
                 $response = $response->withHeader($name, $value);
             }
 

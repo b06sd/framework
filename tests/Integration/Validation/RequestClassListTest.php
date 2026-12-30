@@ -6,6 +6,7 @@ namespace Trunk\Tests\Integration\Validation;
 
 use LogicException;
 use PHPUnit\Framework\TestCase;
+use Trunk\Compiler\Exception\CompilationException;
 use Trunk\Foundation\Configuration;
 use Trunk\Foundation\Environment;
 use Trunk\Foundation\Manifest\ModuleManifest;
@@ -95,5 +96,44 @@ final class RequestClassListTest extends TestCase
         // Act & Assert
         self::assertSame(['App\Billing\Requests\Parts\Line', 'App\Billing\Requests\PayInvoice', 'App\Requests\Signup'], RequestClasses::in($this->root . '/app', 'App'));
         self::assertSame([], RequestClasses::in($this->root . '/missing', 'App'));
+    }
+
+    public function test_a_module_named_requests_is_not_taken_for_a_folder_of_request_classes(): void
+    {
+        // Arrange
+        foreach (['Requests/Signup.php', 'Modules/Requests/Policy.php', 'Modules/Requests/Services/Intake.php', 'Modules/Requests/Http/Requests/Create.php', 'Modules/Requests/Http/Requests/Parts/Line.php', 'Modules/Admin/Requests/Invite.php'] as $file) {
+            @mkdir(\dirname($this->root . '/app/' . $file), 0o755, true);
+            file_put_contents($this->root . '/app/' . $file, '<?php throw new Exception("never loaded");');
+        }
+
+        // Act & Assert
+        self::assertSame(
+            ['App\Modules\Admin\Requests\Invite', 'App\Modules\Requests\Http\Requests\Create', 'App\Modules\Requests\Http\Requests\Parts\Line', 'App\Requests\Signup'],
+            RequestClasses::in($this->root . '/app', 'App'),
+        );
+    }
+
+    public function test_the_build_says_first_that_a_class_was_listed_because_of_its_folder(): void
+    {
+        // Arrange
+        $errors = static function (string $class): array {
+            try {
+                new RequestClassList(new Configuration(['validation' => ['requests' => [RegisterRequest::class, $class]]]), new ModuleManifest(self::MODULES))->plans();
+            } catch (CompilationException $e) {
+                return $e->errors;
+            }
+
+            return [];
+        };
+
+        // Act
+        $service = $errors('App\Requests\Services\Intake');
+        $typo = $errors('App\Requests\Typo');
+
+        // Assert
+        self::assertCount(2, $service);
+        self::assertStringContainsString('under a folder named Requests (App\Requests)', $service[0]);
+        self::assertStringContainsString('App\Requests\Services\Intake does not exist', $service[1]);
+        self::assertCount(1, $typo, 'an ordinary mistake gets no hint');
     }
 }

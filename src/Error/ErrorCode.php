@@ -23,6 +23,7 @@ enum ErrorCode: string
     case NotFound = 'NOT_FOUND';
     case RouteNotFound = 'ROUTE_NOT_FOUND';
     case MethodNotAllowed = 'METHOD_NOT_ALLOWED';
+    case ServiceUnavailable = 'SERVICE_UNAVAILABLE';
     case PayloadTooLarge = 'PAYLOAD_TOO_LARGE';
     case UnsupportedMediaType = 'UNSUPPORTED_MEDIA_TYPE';
     case DependencyNotFound = 'DEPENDENCY_NOT_FOUND';

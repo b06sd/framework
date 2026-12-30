@@ -14,6 +14,9 @@ use Throwable;
  * people's data in it. For one wrong field use `ValidationException::field()`; for a refusal that should
  * say nothing (only "Forbidden"), use `HttpException`, whose message stays in the log.
  *
+ * For something that is closed for now and worth trying again, use 503, with the wait in seconds if you
+ * know it: `new UserError(503, 'Bookings reopen at noon.', retryAfter: 3600)`.
+ *
  * @api
  */
 final class UserError extends RuntimeException implements PublicError
@@ -21,9 +24,10 @@ final class UserError extends RuntimeException implements PublicError
     private readonly string $errorCodeName;
 
     /**
-     * @param int                  $status  4xx: what the user can do something about
+     * @param int                  $status  4xx: what the user can do something about; or 503: not now, try later
      * @param string|null          $code    a stable code for client code to test; defaults from the status
      * @param array<string, mixed> $details client-safe structured details, sent as `details`
+     * @param int|null $retryAfter seconds to wait before trying again, sent as the `Retry-After` header
      */
     public function __construct(
         private readonly int $status,
@@ -31,9 +35,10 @@ final class UserError extends RuntimeException implements PublicError
         ?string $code = null,
         private readonly array $details = [],
         ?Throwable $previous = null,
+        public readonly ?int $retryAfter = null,
     ) {
-        if ($status < 400 || $status > 499) {
-            throw new InvalidArgumentException(\sprintf('UserError needs a 4xx status, %d given. A failure of the server is not something to explain to the user: let it be a 500.', $status));
+        if (($status < 400 || $status > 499) && $status !== 503) {
+            throw new InvalidArgumentException(\sprintf('UserError needs a 4xx status or 503, %d given. Any other failure of the server is not something to explain to the user: let it be a 500.', $status));
         }
 
         if (trim($message) === '') {
@@ -44,7 +49,11 @@ final class UserError extends RuntimeException implements PublicError
             throw new InvalidArgumentException('An error code uses A-Z, 0-9 and underscores, e.g. SLOT_TAKEN.');
         }
 
-        $this->errorCodeName = $code ?? ErrorCode::forStatus($status);
+        if ($retryAfter !== null && $retryAfter < 1) {
+            throw new InvalidArgumentException(\sprintf('retryAfter is a number of seconds, at least 1; %d given.', $retryAfter));
+        }
+
+        $this->errorCodeName = $code ?? ($status === 503 ? ErrorCode::ServiceUnavailable->value : ErrorCode::forStatus($status));
 
         parent::__construct($message, $status, $previous);
     }

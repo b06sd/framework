@@ -45,6 +45,19 @@ final class TestClientTest extends TestCase
         $response->assertOk()->assertJson(['method' => 'GET', 'query' => ['name' => 'Ada'], 'address' => '203.0.113.9']);
     }
 
+    public function test_a_query_string_in_the_url_arrives_and_the_array_wins_over_it(): void
+    {
+        // Arrange
+        $client = $this->client();
+
+        // Act & Assert
+        $client->get('/echo?name=Ada%20L&tags[]=a&tags[]=b')->assertJson(['query' => ['name' => 'Ada L', 'tags' => ['a', 'b']]]);
+        $client->get('/echo?name=Ada&page=2', ['name' => 'Grace'])->assertJson(['query' => ['name' => 'Grace', 'page' => '2']]);
+        $client->post('/echo?page=2', ['a' => 'b'])->assertJson(['query' => ['page' => '2'], 'form' => ['a' => 'b']]);
+        $client->json('POST', '/echo?page=2', ['a' => 'b'])->assertJson(['query' => ['page' => '2'], 'json' => ['a' => 'b']]);
+        $client->delete('/echo?page=2')->assertJson(['query' => ['page' => '2']]);
+    }
+
     public function test_post_sends_a_form_body(): void
     {
         // Arrange
