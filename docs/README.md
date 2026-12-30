@@ -12,7 +12,8 @@ Every example in these guides was run in a real project created with `trunk new`
 | Understand modules, capabilities, the container and the build | [Concepts](concepts.md) |
 | Look up a command | [Command line reference](cli.md) |
 | Look up a setting | [Configuration reference](configuration.md) |
-| Try to break it, or run its tests | [Testing](testing.md) |
+| Test your application, run Trunk's own tests, or try to break it | [Testing](testing.md) |
+| Move a project to a new version | [Upgrade notes](../UPGRADE.md) |
 
 ## Guides
 
@@ -44,4 +45,4 @@ Every example in these guides was run in a real project created with `trunk new`
 
 ## Status
 
-Version 0.1 (pre-release). Until 1.0 a minor release may change public API; every change is listed in `UPGRADE.md`. Not built yet: remember-me cookies, two-factor, OAuth/OIDC, WebAuthn, session stores other than database, file and array.
+Version 0.2 (pre-release). Until 1.0 a minor release may change public API; every change is listed in `UPGRADE.md`. Not built yet: remember-me cookies, two-factor, signing in through OAuth/OIDC (accepting an identity provider's access tokens is built: the `jwt` capability), WebAuthn, session stores other than database, file and array.

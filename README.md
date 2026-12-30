@@ -9,7 +9,7 @@
 - **MVC.** MVC remains the application development model.
 - **Explicit dependencies.** No facades, no service locator, no global framework state.
 
-> Status: a working framework: core, compiler (lifetimes, automatic wiring), HTTP, router, Tusk, MVC, cache (file, array, null, Redis), the capability/package system and the `trunk` CLI. TrunkDB (database layer and ORM), the queue, auth, request validation, rate limiting, CORS and a real test client are built.
+> Status: a working framework: core, compiler (lifetimes, automatic wiring), HTTP, router, Tusk, MVC, cache (file, array, null, Redis), the capability/package system and the `trunk` CLI, TrunkDB (database layer and ORM), queue, scheduling and pipelines, auth (sessions, API tokens, JWTs from an identity provider), request validation, OpenAPI, mail, storage, PDF, rate limiting, CORS and a real test client. Versions are 0.x: a minor release may change public API, and [UPGRADE.md](UPGRADE.md) says how.
 
 ## Install
 
@@ -18,6 +18,8 @@ composer global require trunkphp/framework
 export PATH="$(composer global config bin-dir --absolute):$PATH"
 trunk new blog --type=web && cd blog && composer install && php vendor/bin/trunk serve
 ```
+
+To update an existing project: `composer require trunkphp/framework:^0.2 -W`, then `trunk build` ([upgrade notes](UPGRADE.md)).
 
 Requires PHP 8.4.27+ or 8.5.12+ (or a later patched release) and Composer 2. Package page: <https://packagist.org/packages/trunkphp/framework>.
 
@@ -44,8 +46,10 @@ packages/<name>/          split packages, each with its own composer.json and sr
   cache/src/              PSR-16 Cache, Store/ (array, file, null, redis), Clock/
   database/src/           Connection/ Driver/ Query/ Schema/ Migration/ Console/ Exception/
   orm/src/                Mapping/ Compiler/ Repository/ UnitOfWork/ Relation/ Diagnostics/ Console/
+  auth/src/               sessions, CSRF, tokens, JWTs, throttling, policies, password reset, email verification
   queue/src/              Job/ Compiler/ Driver/ Worker/ Console/ Exception/
   validation/src/         Rules/ Attribute/ Plan/ Compiler/ Http/ Console/ (attribute rules on request classes)
+  api-tokens/ mail/ observability/ openapi/ pdf/ pipeline/ ratelimit/ schedule/ storage/ testing/   one capability or tool each
   console/src/            Input/ Output/ Command/ Commands/ Scaffold/ Process/ (the trunk binary is bin/trunk)
 tests/                    mirrors the source tree
   Unit/  Integration/  Security/  Performance/
@@ -141,7 +145,7 @@ Security defaults: values are always bound; untrusted request input goes through
 
 **Principle:** the normal path stays cheap; validation and resolution move to build time; diagnostics, safety and error handling are never removed for speed.
 
-- **One error pipeline** (the `diagnostics` capability, which builds on `logging`) for HTTP, CLI and workers: classify, log (PSR-3), report (`trunk.error_reporter` hooks), render. Only exceptions implementing `PublicError` (`HttpException`, `ValidationException`, your own) are described to clients; every other exception is `INTERNAL_ERROR` with a request id, never a path, SQL, credential or trace. Machine-readable codes: `ErrorCode` or your own (`CUSTOMER_NOT_FOUND`). Interfaces, not base classes: `HasErrorCode`, `PublicError`, `DeveloperHint`.
+- **One error pipeline** (the `diagnostics` capability, which builds on `logging`) for HTTP, CLI and workers: classify, log (PSR-3), report (`trunk.error_reporter` hooks), render. Only exceptions implementing `PublicError` (`UserError`, whose message the user reads; `HttpException`, which sends only the standard phrase; `ValidationException`; your own) are described to clients; every other exception is `INTERNAL_ERROR` with a request id, never a path, SQL, credential or trace. Machine-readable codes: `ErrorCode` or your own (`CUSTOMER_NOT_FOUND`). Interfaces, not base classes: `HasErrorCode`, `PublicError`, `DeveloperHint`.
 - **Presentation follows the client**: JSON `{"error":{"code","message","requestId"}}` for API clients, your Tusk page (`resources/views/errors/404.tusk.php`, `errors/error.tusk.php`) for browsers, plain text otherwise (`errors.format` forces one). Development shows the exception, the fix, the source lines and the request (secrets removed); production never does.
 - **Request ids and trace ids** (`X-Request-Id`, W3C `traceparent`) are accepted only if they match a strict pattern, otherwise generated (`req_` + ULID). Every response carries `X-Request-Id`; every log record written meanwhile carries it too.
 - **Logging** is plain PSR-3 (`LoggerInterface`), structured JSON lines with service, environment and request/trace ids, to stderr (production default), a daily file (local default) or nowhere (`config/logging.php`). Secrets are redacted automatically (`password`, `token`, `authorization`, `cookie`, `api_key`, ... at any depth, plus `Bearer ...` and `password=...` inside text); control characters, line breaks and bidi overrides are escaped, so log lines cannot be forged. Exception traces never include arguments.
@@ -176,7 +180,10 @@ Inject `Auth` (`attempt($email, $password)`, `login()`, `logout()`, `user()`, `i
 
 Tokens are tied to the owner's `session_version`, so changing it (a password change) ends sessions **and** tokens together, and one address can start only `auth.throttle.max_new_sessions_per_ip` anonymous sessions per window. Measured on this machine (PHP 8.5, SQLite file): an authenticated session request costs about 41 µs against 17 µs for an unauthenticated route (one session read and one user read, no writes while the session is in use); a bearer-token request about 38 µs; a login is dominated by argon2id (about 150 ms at the default 64 MiB / 4 passes; 19 MiB / 2 passes, the OWASP minimum, is 19 ms). Lower `auth.password.memory_cost` and `time_cost` if login concurrency matters more than margin.
 
-Not built yet: remember-me cookies, password reset and email verification (they need mail), two-factor, OAuth/OIDC, WebAuthn, other session stores. `trunk auth:prune` (run it from cron) removes dead sessions, tokens and throttle counters.
+- **Password reset and email verification**: one-time links, stored only as hashes, for you to send by [mail](docs/mail.md).
+- **Identity providers**: `trunk package:install jwt` accepts access tokens from Auth0, Clerk, Cognito, Entra ID, Supabase and the like (`RequireJwt`); Trunk does not issue JWTs. `trunk package:install api-tokens` adds a page where users manage their own API tokens.
+
+Full guide: [docs/auth.md](docs/auth.md). Not built yet: remember-me cookies, two-factor, signing in through OAuth/OIDC, WebAuthn, session stores other than database, file and array. `trunk auth:prune` (run it from cron) removes dead sessions, tokens, links and throttle counters.
 
 ## Queue and jobs (TrunkQueue)
 
@@ -220,7 +227,7 @@ final readonly class Signup
 public function store(#[Body] Signup $signup): ResponseInterface   // a valid Signup, or a 422 before the call
 ```
 
-JSON stays strictly typed, form and query values are read strictly from text, backed enums, nested objects and lists of objects work, and a wrong type is a field error, never a server error. `trunk build` checks every request class and writes `build/validation.php`. Full guide: [docs/validation.md](docs/validation.md). With the `openapi` capability the same classes describe your API: `/docs` shows Swagger UI in development ([docs/openapi.md](docs/openapi.md)).
+JSON stays strictly typed, form and query values are read strictly from text, backed enums, nested objects and lists of objects work, and a wrong type is a field error, never a server error. A misspelled field name is ignored unless you ask for strict input (`#[From(strict: true)]`), which names it and the closest real field. `trunk build` checks every request class and writes `build/validation.php`. Full guide: [docs/validation.md](docs/validation.md). With the `openapi` capability the same classes describe your API: `/docs` shows Swagger UI in development ([docs/openapi.md](docs/openapi.md)).
 
 ## Dependency injection in one minute
 

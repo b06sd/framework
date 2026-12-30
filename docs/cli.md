@@ -22,7 +22,7 @@ Outside a project run `trunk new ...` (after `composer global require trunkphp/f
 | `package:remove <id> [--purge]` | Disable a capability (refused while another needs it) |
 | `package:sync` | Add or remove integration modules (e.g. `cache:clear` appears when cache and console are both enabled) |
 
-`trunk --version` prints the installed Composer version (`0.1.1`, or `dev-main` on a branch). If one of your application's commands cannot be built, `trunk list` and `trunk <unknown>` still work and print a note naming it and the reason; only that command is unavailable.
+`trunk --version` prints the installed Composer version (`0.2.1`, or `dev-main` on a branch). If one of your application's commands cannot be built, `trunk list` and `trunk <unknown>` still work and print a note naming it and the reason; only that command is unavailable.
 
 ## Generators (never overwrite)
 
@@ -46,13 +46,17 @@ Outside a project run `trunk new ...` (after `composer global require trunkphp/f
 
 ## Auth
 
-`auth:table [--users]`, `auth:token <user-id> <name> [--abilities=a,b] [--ttl=seconds]`, `auth:prune`.
+`auth:table [--users] [--links]` (`--links`: only the one-time-link table, for a project from before password reset and email verification), `auth:token <user-id> <name> [--abilities=a,b] [--ttl=seconds]`, `auth:prune`.
 
 `rate-limit:table`, `rate-limit:prune`.
 
 ## Mail
 
 `mail:test <address>`: send one short email through `MAIL_DSN` to check the setup (see [Mail](mail.md)).
+
+## OpenAPI
+
+`openapi [file]`: write the OpenAPI document of your routes (see [OpenAPI](openapi.md)).
 
 ## Your own commands
 

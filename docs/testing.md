@@ -83,9 +83,9 @@ TRUNK_TEST_PGSQL_HOST=localhost TRUNK_TEST_PGSQL_DATABASE=<db> TRUNK_TEST_PGSQL_
 vendor/bin/phpunit
 ```
 
-(Also `..._PASSWORD` and `..._PORT` for MySQL.) Without them 26 tests skip; with them, the reference run is 1841 tests, 0 skipped.
+(Also `..._PASSWORD` and `..._PORT` for MySQL.) Without them (and without Redis) 43 of the 2,100 or so tests skip.
 
-**Another PHP version:** put its `bin` first on `PATH` (`PATH=/opt/homebrew/opt/php@8.4/bin:$PATH vendor/bin/phpunit`). The suite passes on 8.4.25 and 8.5.5. **Lowest dependencies:** `composer update --prefer-lowest --prefer-stable` in a copy, then `composer test`.
+**Another PHP version:** put its `bin` first on `PATH` (`PATH=/opt/homebrew/opt/php@8.4/bin:$PATH vendor/bin/phpunit`). CI runs it on PHP 8.4 and 8.5. **Lowest dependencies:** `composer update --prefer-lowest --prefer-stable` in a copy, then `composer test`.
 
 **Benchmarks:**
 

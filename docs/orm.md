@@ -139,7 +139,7 @@ On SQLite, `NUMERIC` columns are stored as floating point, so exactness holds on
 ```php
 $manager->connection()->transaction(function () use ($manager, $sku, $quantity): void {
     $item = $manager->repository(StockItem::class)->query()->where('sku', $sku)->lockForUpdate()->first()
-        ?? throw new HttpException(404);
+        ?? throw HttpException::notFound();
 
     if ($item->onHand < $quantity) {
         throw new UserError(409, 'Not enough stock.');
